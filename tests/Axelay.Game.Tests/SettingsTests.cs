@@ -1,0 +1,103 @@
+using Axelay.Game;
+
+namespace Axelay.Game.Tests;
+
+public class SettingsTests
+{
+    private static string TempFile() => Path.Combine(Path.GetTempPath(), "axelay-settings-test-" + Guid.NewGuid().ToString("N"), "settings.json");
+
+    [Fact]
+    public void MissingFileGivesDefaults()
+    {
+        Assert.Equal(NoMaps(new Settings()), NoMaps(Settings.Load(TempFile())));
+        Assert.Empty(Settings.Load(TempFile()).KeyMap);
+    }
+
+    // records compare dictionaries by reference: compare the maps separately
+    private static Settings NoMaps(Settings s) => s with { KeyMap = null!, PadMap = null! };
+
+    [Fact]
+    public void DefaultsAreTheWindowAsItWas()
+    {
+        var s = new Settings();
+        Assert.False(s.Fullscreen);
+        Assert.Equal(3, s.WindowScale);
+        Assert.True(s.Vsync);
+        Assert.True(s.SmoothBend);
+        Assert.False(s.Mute);
+        Assert.Equal(1f, s.Volume);
+    }
+
+    [Fact]
+    public void FilterDefaultsToOffAndSurvivesTheFile()
+    {
+        Assert.Equal(DisplayFilter.Off, new Settings().Filter);
+        var path = TempFile();
+        Assert.True((new Settings() with { Filter = DisplayFilter.Crt }).Save(path));
+        Assert.Equal(DisplayFilter.Crt, Settings.Load(path).Filter);
+        Assert.Equal(DisplayFilter.Off, (new Settings() with { Filter = (DisplayFilter)99 }).Sanitised().Filter);
+    }
+
+    [Fact]
+    public void FilterCyclesThroughAllAndBack()
+    {
+        var f = DisplayFilter.Off;
+        for (int i = 0; i < Enum.GetValues<DisplayFilter>().Length; i++) f = DisplayFilters.Next(f);
+        Assert.Equal(DisplayFilter.Off, f);
+        Assert.Equal(DisplayFilter.Crt, DisplayFilters.Next(DisplayFilter.Off, -1));
+    }
+
+    [Fact]
+    public void RoundTrip()
+    {
+        var path = TempFile();
+        var s = new Settings
+        {
+            Fullscreen = true, WindowScale = 5, IntegerScale = true, Vsync = false, SmoothBend = false, Mute = true, Volume = 0.25f,
+            KeyMap = new() { ["B"] = "X" }, PadMap = new() { ["B"] = "A" },
+        };
+        Assert.True(s.Save(path));
+        var back = Settings.Load(path);
+        Assert.Equal(NoMaps(s), NoMaps(back));
+        Assert.Equal("X", back.KeyMap["B"]);
+        Assert.Equal("A", back.PadMap["B"]);
+        Directory.Delete(Path.GetDirectoryName(path)!, true);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json at all {{{")]
+    [InlineData("null")]
+    [InlineData("[1,2,3]")]
+    [InlineData("{\"WindowScale\": \"big\"}")]
+    [InlineData("\0\0\0\0")]
+    public void GarbageGivesDefaults(string text)
+    {
+        var path = TempFile();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        Assert.Equal(NoMaps(new Settings()), NoMaps(Settings.Load(path)));
+        Directory.Delete(Path.GetDirectoryName(path)!, true);
+    }
+
+    [Fact]
+    public void OutOfRangeValuesAreClamped()
+    {
+        var path = TempFile();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "{\"WindowScale\": 99, \"Volume\": 7, \"KeyMap\": null}");
+        var s = Settings.Load(path);
+        Assert.Equal(Settings.MaxScale, s.WindowScale);
+        Assert.Equal(1f, s.Volume);
+        Assert.NotNull(s.KeyMap);
+        Directory.Delete(Path.GetDirectoryName(path)!, true);
+    }
+
+    [Fact]
+    public void SaveToAnUnwritablePlaceDoesNotThrow()
+    {
+        var blocker = Path.GetTempFileName();   // a file where a folder is needed
+        Assert.False(new Settings().Save(Path.Combine(blocker, "sub", "settings.json")));
+        File.Delete(blocker);
+    }
+}

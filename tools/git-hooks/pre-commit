@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Pre-commit safety net (personal project, decision 0003): blocks ROM files,
+# emulator state and the emulator folder, and oversized files outside the asset
+# packs. Generated asset packs under assets/ are allowed (larger limit).
+# Enable once per clone with:
+#   git config core.hooksPath tools/git-hooks
+# Bypass deliberately (rarely, and only if you are sure) with: git commit --no-verify
+
+MAX_BYTES=512000          # 500 KB for code, docs and tools
+MAX_ASSET_BYTES=20971520  # 20 MB per file under assets/
+BLOCKED_EXT='sfc|smc|swc|fig|rom|srm|sav|mss|spc|ips|bps|zip|7z|rar'
+BLOCKED_DIRS='^(Mesen|extracted|dumps)/'
+
+fail=0
+problem() { echo "  BLOCKED: $1" >&2; fail=1; }
+
+while IFS= read -r -d '' f; do
+  lower=$(printf '%s' "$f" | tr 'A-Z' 'a-z')
+
+  if printf '%s' "$f" | grep -Eq "$BLOCKED_DIRS"; then
+    problem "$f (emulator or scratch folder)"
+    continue
+  fi
+  if printf '%s' "$lower" | grep -Eq "\.($BLOCKED_EXT)$"; then
+    problem "$f (ROM, save state or archive file type)"
+    continue
+  fi
+
+  size=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
+  limit=$MAX_BYTES
+  case "$f" in assets/*) limit=$MAX_ASSET_BYTES;; esac
+  if [ "$size" -gt "$limit" ]; then
+    problem "$f is $size bytes (limit $limit)"
+  fi
+done < <(git diff --cached --name-only --diff-filter=ACM -z)
+
+if [ "$fail" -ne 0 ]; then
+  echo "" >&2
+  echo "Commit aborted. See CLAUDE.md (Rules, Assets)." >&2
+  exit 1
+fi
+exit 0

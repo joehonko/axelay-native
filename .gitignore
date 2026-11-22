@@ -1,0 +1,52 @@
+# Whitelist .gitignore for the PUBLIC tree (milestone 10, step 2).
+#
+# This file is not active in the private repository: there `assets/base` stays committed. The export (step 5) copies it
+# to the root of the new public repository as `.gitignore`. Everything is ignored first, then only known source and
+# doc paths are let back in, so a stray ROM, pack, capture, save state or screenshot can never be added by accident.
+
+# 1. Ignore everything at the root ...
+/*
+
+# 2. ... then let in the known paths.
+!/.gitattributes
+!/.gitignore
+!/.config/
+!/Axelay.slnx
+!/Directory.Build.props
+!/README.md
+!/LICENSE
+!/THIRD-PARTY-NOTICES.md
+!/src/
+!/tests/
+!/tools/
+!/docs/
+
+# 3. Build output and local files stay out even inside the allowed folders.
+bin/
+obj/
+.vs/
+*.user
+appsettings.local.json
+extracted/
+dumps/
+
+# 4. Never the asset pack, captures, the emulator, ROMs, saves or screenshots, wherever they are.
+/assets/
+/captures/
+/Mesen/
+*.sfc
+*.smc
+*.swc
+*.fig
+*.rom
+*.srm
+*.mss
+*.sav
+/axelay-*.png
+
+# 5. Step 3 decisions (2026-11-22): private-only material stays out of the public tree.
+/docs/porting-kit/
+/tools/prototypes/
+/docs/milestone-10.md
+/docs/personal-romless.md
+/tools/public/

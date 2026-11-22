@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Reads packs only: no reference to Axelay.RomTools, so it runs without the ROM. Axelay.Core for the frame view it draws (M5). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Axelay.Assets\Axelay.Assets.csproj" />
+    <ProjectReference Include="..\Axelay.Core\Axelay.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The MonoGame host and native renderer (M2). Reads asset packs only, never the ROM. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Axelay.Game</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.5.1" />
+  </ItemGroup>
+
+  <!-- Shaders are compiled with the local tool dotnet-mgfxc (.config/dotnet-tools.json; run `dotnet tool restore` once). -->
+  <Target Name="CompileShaders" BeforeTargets="CoreBuild" Inputs="Shaders\Stage.fx;Shaders\SideView.fx;Shaders\Flooded.fx;Shaders\Post.fx" Outputs="$(OutDir)Stage.mgfxo;$(OutDir)SideView.mgfxo;$(OutDir)Flooded.mgfxo;$(OutDir)Post.mgfxo">
+    <MakeDir Directories="$(OutDir)" />
+    <Exec Command="dotnet mgfxc Shaders/Stage.fx &quot;$(OutDir)Stage.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Exec Command="dotnet mgfxc Shaders/SideView.fx &quot;$(OutDir)SideView.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Exec Command="dotnet mgfxc Shaders/Flooded.fx &quot;$(OutDir)Flooded.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Exec Command="dotnet mgfxc Shaders/Post.fx &quot;$(OutDir)Post.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Axelay.Core\Axelay.Core.csproj" />
+    <ProjectReference Include="..\Axelay.Assets\Axelay.Assets.csproj" />
+    <ProjectReference Include="..\Axelay.Sound\Axelay.Sound.csproj" />
+    <ProjectReference Include="..\Axelay.Convert\Axelay.Convert.csproj" />
+  </ItemGroup>
+</Project>

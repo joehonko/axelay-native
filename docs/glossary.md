@@ -1,0 +1,115 @@
+# Glossary
+
+Plain-language definitions, added as terms come up. Sections: SNES hardware, tools, and terms of this project. Facts about Axelay itself belong in `rom-notes.md`, not here.
+
+## SNES hardware
+- **65816:** the SNES main CPU, a 16-bit extension of the 6502 used in the NES. The accumulator and index registers can be 8 or 16 bits wide, switched by instructions (REP/SEP), which makes reading its code harder than 6502 code.
+- **WRAM:** 128 KB of work memory the game uses for its variables.
+- **LoROM:** the way this cartridge's ROM is laid out in the CPU's address space. File positions and CPU addresses differ (formula in `rom-notes.md`).
+- **PPU:** the picture chips. They combine background layers and sprites into the image, one scanline at a time.
+- **VRAM:** 64 KB of video memory holding tile graphics and tile maps. **CGRAM:** the palette memory (256 colours, 15-bit values). **OAM:** the sprite list (128 sprites; 544 bytes including a small extra table).
+- **Tile:** an 8x8 pixel block of graphics. Backgrounds and sprite pieces are built from tiles, at 2, 4 or 8 bits per pixel (4, 16 or 256 colours).
+- **Background layers (BG1-BG4) and BG modes:** the PPU draws up to four scrolling tile-map layers; the mode decides how many layers and how many colours each has.
+- **Mode 7:** a special mode with one large layer that can be rotated and scaled by a matrix. Stage 1 does not use it (BG mode 1, Spike A); other stages and screens are unchecked.
+- **Sprite and metasprite:** a sprite is a small movable object; a character on screen is usually several sprites (a metasprite) put together from a table.
+- **Scanline:** one horizontal line of the picture. The PPU can change settings between lines.
+- **Vblank and NMI:** the short gap between frames when video memory can be updated; the NMI is the interrupt that fires at its start, where most games do their per-frame work.
+- **DMA:** a fast copy of bytes (for example into VRAM) controlled by the CPU, normally used during vblank.
+- **HDMA:** DMA that runs automatically at the start of every scanline and writes a few bytes from a table into a PPU register. Games use it for per-line effects: wavy scrolling, curved horizons, gradients, window shapes.
+- **Colour maths, brightness, mosaic, windows:** PPU effects: blending layers (transparency), screen fades, pixelation, and cut-out regions.
+- **SPC700 and DSP:** the sound system is a separate small computer (SPC700, with its own 64 KB of memory) plus a sound chip (DSP). The main CPU talks to it through four communication ports and uploads the sound driver and samples to it.
+- **BRR:** the compressed sample format used by the DSP: blocks of 9 bytes, each a header and 16 four-bit samples, decoded with a small prediction filter.
+- **Boot ROM (IPL):** 64 bytes built into the sound chip that run at power-on and receive the first upload from the main CPU (the `$BBAA` / `$CC` handshake). Axelay uses it once for its driver; later uploads go through the driver's own receiver.
+- **Echo (sound):** the DSP's built-in delay effect: it writes the mix into a buffer in sound memory and feeds it back through an 8-step filter, giving reverb-like depth.
+
+## Tools
+- **Mesen2:** the emulator used as ground truth. Useful parts: Event Viewer (register writes per scanline), Tile / Tilemap / Sprite viewers, Memory Viewer, debugger, trace logger, Code/Data Logger (marks which ROM bytes are code and which are data), Lua scripting.
+- **Memory type (Mesen2 Lua):** which memory a script reads: for example work RAM, the ROM, video memory or the sound processor's RAM. Names are in `rom-notes.md`.
+- **LuaScriptData:** the folder next to Mesen.exe where scripts write their log files (outside the repo). Needs the Script Window setting "Allow access to I/O and OS functions".
+- **Lua capture script:** a script run inside Mesen2 that logs buttons and game state per frame into a file for replay tests.
+
+## Terms of this project
+- **Native port:** the game logic is ported to C#; the picture is drawn by our own renderer from asset packs, not by imitating the console's video hardware (decision 0003).
+- **Converter:** `Axelay.Convert`, a tool that reads the ROM once and writes the base asset pack.
+- **Asset pack:** a folder of sprite frames, layer art, stage maps and scripts, palettes and sound that the game loads. Packs can be layered, so redrawn art is an ordinary pack. The **base pack** is the one generated from the ROM.
+- **Frame view:** what the game logic hands to the renderer each step: entities, layers, camera, HUD and effects.
+- **Probe map:** a list of named locations in the original's memory (ship position, enemies, bullets, score, stage position) that capture scripts record and replay tests compare.
+- **Capture:** a recording from Mesen2 of the buttons pressed and the original's game state, frame by frame.
+- **Replay test:** feeds a capture's buttons to the port and compares its state with the capture's probe values.
+- **Reference mode:** a 256x224 rendering of the port for side-by-side checks against Mesen2 screenshots.
+- **Spike:** a time-boxed experiment answering one question.
+- **Verified / Hypothesis:** how every fact in `rom-notes.md` is tagged: checked in the emulator or ROM (with how), or believed but unchecked.
+- **Static recompilation:** translating a game's machine code into another language (here C) ahead of time, instead of interpreting it at run time as an emulator does. The result still keeps the console's memory layout and hardware model. SNESRecomp is an example (Spike F).
+- **Interpreter fallback:** the part of a recompiler's output that runs code it could not translate in advance by interpreting it like an emulator.
+- **Co-simulation:** running two implementations (for example recompiled and interpreted code) in lockstep to find the first point where they differ.
+- **HDMA table:** the list of values a game gives the HDMA hardware: for each group of scanlines, a line count followed by the bytes to write into a picture register. The bend and colour gradients are made from such tables.
+- **Master clock (scanline clock):** the console's finest time unit; 1364 master clocks make one scanline. Scripts log it with every register write so the position inside the frame can be worked out afterwards.
+- **Metasprite (sprite definition):** a list of small sprite pieces (offset, tile, attributes) that together draw one object, such as the ship. The game's drawing routine reads these lists; the converter will turn them into whole frames.
+- **Direct page:** a movable 256-byte window of fast memory addressed by one byte; the 65816 code often reads an object's fields as "direct page + X".
+- **Per-row table:** a small list with one value per screen row (for example a layer's vertical scroll, or the sky colour), passed to the renderer's shader. The native replacement for HDMA tables.
+- **Shader (pixel shader), mgfxc:** a small program run by the graphics card for every pixel. MonoGame compiles shader files (`.fx`) with its tool `mgfxc`, installed for this project as a local dotnet tool.
+- **Sound set:** the driver, music and samples loaded into the sound chip's memory for one part of the game (title, a stage). The converter extracts all 32 into the pack (`sound/`, M7); the game uploads one into the emulated sound chip.
+- **Sound command (command byte):** the single byte the game sends to the sound chip each time something should sound (start a song, play a shot). The port's logic emits the same bytes as the original.
+- **Metatile:** a ready-made block of 4x4 tiles (32x32 pixels) that stage maps are built from; a map lists one metatile number per block, optionally mirrored or flipped. The port draws maps from metatiles directly instead of streaming rows into video memory.
+- **Stage map:** the list of metatile numbers for one background layer of a stage, read from the stage's end towards its start as the stage scrolls.
+- **Stage script:** the list of events of a stage (create an enemy, play a sound, change a setting), each with the stage position at which it fires.
+- **Stage position:** the counter of how far the stage has scrolled; script events fire when it reaches their trigger value.
+- **Object record:** the 24-byte block of work memory that holds one active thing (enemy, shot, explosion) in the original; its first word is the object type, 0 = free.
+- **Headless run (Mesen test runner):** Mesen started from the command line without a window, running a Lua script that loads a save state, presses buttons and records data, so captures need no human.
+- **Sprite tile streaming:** the original keeps only some sprite graphics fixed in video memory; for the rest (the ship, some enemies) it copies each object's current animation frame into shared slots every frame. The port will instead pick whole frames from the pack.
+- **Base pack:** the asset pack the converter writes from the ROM (`assets/base/`, committed); later packs layer on top of it.
+- **Pack viewer:** `Axelay.PackView`, a tool that draws a pack's contents into pictures without the ROM.
+- **Accumulator (scroll):** a counter in 1/256 pixel that grows by the layer's speed every logic step; the layer's position is its whole-pixel part (negated in Axelay, because the stage scrolls upwards).
+- **Speed ramp:** a change of a layer's scroll speed spread over many steps (a fixed amount per step until a target), started by a stage-script command.
+- **Fly-in:** the first second of a stage, when the backdrop rushes past at double speed before the normal scroll starts.
+- **Native mode / reference mode (game window):** native draws at the window's full resolution with the horizon interpolated smoothly (the default); reference draws the exact 256x224 picture and enlarges it (F2 switches).
+- **Frame pacer:** the part of the host that decides how many logic steps to run per window refresh: the console rate, or one step per refresh on a 60 Hz screen.
+- **Logic step:** one run of the original's game logic (60 per second); a lag frame is a video frame without one, when a step overran.
+- **Input word:** the buttons as the game reads them each step: directions while held, other buttons only on the step they are pressed (plus auto-fire repeats).
+- **Player-object pool:** the 28 object records for the ship's shots, sparks and bombs; each step only every second record runs, so each object moves (and is drawn) every other step.
+- **Stand-in (replay):** in a replay test, a value copied from the capture in place of code that is not ported yet (for example a hit the enemies would cause); each is listed with the routine it replaces.
+- **Hook rows:** capture rows written in the middle of a step (when the ship's code or the object loop starts), so stand-ins can be applied at the right moment.
+- **Sprite buffer:** the list of up to 128 hardware sprites (position, tile, attributes) the game builds each step and copies to the console's sprite memory; the port builds the same list.
+- **Sprite page 0:** sprite tiles 0-255, filled per stage and while playing (the ship's frames, the chosen weapons' graphics); tiles 256-511 are fixed.
+- **Ground table:** one byte per background tile number saying whether it stops shots (stage 1: 77 tiles).
+- **Picture check:** rendering a captured moment with the port's renderer and comparing it with Mesen's screenshot, pixel by pixel.
+- **Pool A / pool B:** the original's two lists of object records for enemies' things: pool A (32 records) holds enemy bullets and debris and runs before the ship; pool B (28 records) holds enemies, bosses and explosions and runs after the player objects.
+- **Enemy tile cycle:** the 13 frames of enemy sprite graphics the original copies into video memory in turn (one frame every second step), so all enemies animate together.
+- **Section mode (`$0600`):** a stage-wide setting a boss writes while it is active (the mid-boss `$2B`, the final boss `$3A`); other code checks it, for example to stop the stage scroll.
+- **Palette request (`$D2`):** a number that picks which per-request interrupt code runs: which layers show above and below the split line, colour maths, and which colour lists load.
+- **Main screen / sub screen:** the two pictures the SNES builds and can add or blend together with colour maths; the mid-boss fades in and out by being drawn on the sub screen and added onto the clouds.
+- **Ring of fetched rows:** a layer's tilemap in video memory holds only 512 pixels of the map and is refilled row by row as the stage scrolls; when a boss moves the layer without scrolling the stage, the picture shows whatever rows the ring last received.
+- **Adoption (replay):** a replay taking over a record the original has and the port does not; allowed only for code not ported yet, otherwise the test fails (three known `$4C` adoptions are listed as open).
+- **Mutation check:** breaking one rule of ported code on purpose to see that the replay test fails; proves the test actually checks that rule.
+- **Rank:** the original's hidden difficulty value, recomputed every step from the weapons, the ship's position, lives, stage, settings and a clock.
+- **Top view / side view (M5):** the two kinds of stage. Top-view stages (1, 3, 5) scroll upwards with the bending horizon; side-view stages (2, 4, 6) scroll sideways and use their own ship routine, chosen by a stage setting (`$5C`). Each kind shares its ship, weapons and shot code across its stages.
+- **Starfield (per-line scroll):** a background layer whose rows each scroll at their own speed from a per-line table, so stars at different depths drift at different rates (stage 2, stage 6).
+- **Column offsets (BG mode 2):** a mode in which each 8-pixel column of a layer can be moved up or down by its own amount; stage 2 uses it for blocks of scenery that slide.
+- **Colour window:** a screen region (left and right edge per line, from a per-line table) inside which colour maths or a layer is switched on or off; light effects such as a laser beam or a flash band live here, not in sprites or object records.
+- **Colour addition / subtraction:** colour maths that adds or subtracts the sub screen (or a fixed colour) to or from the main screen: the stage 5 haze, the stage 4 water, the final boss's glow.
+- **RAM tilemap:** a layer map the game keeps in work memory and copies to video memory, so code can change single cells (walls, ground, hull pieces); the port draws these as layers from the frame view.
+- **Patch (picture):** a few tiles written straight into a layer's video memory (a hull piece, a hatch, a boss's wreck) that last only until the stage's column or row fetch rewrites that place; the port models them as patches the fetch drops.
+- **Video-memory model:** where a picture depends on what video memory held before (stage 6's space part), the port keeps a small model of the layer's video-memory map instead of drawing from the stage map alone.
+- **Sprite sweep:** a check over a whole capture run (`AXELAY_OAM_SWEEP=1`) that compares the original's sprite list with the port's on every step, by sprite word (tile and attributes) and by place; the "net" per-word totals are read first.
+- **Step distance (sweep):** how many logic steps the port's picture and the capture's sprite buffer are apart in a check run; it differs per stage (1, 3 or 4) and must be right before a leftover counts as real.
+- **Best of three (picture check):** a capture-driven picture is compared with the screenshot at three neighbouring steps and judged by the best, since screenshots are taken one to three steps after their label.
+- **Watch rerun:** rerunning one capture segment from its save state with extra logging (a record slot, work-RAM or video-memory dumps at chosen frames) to read something the stage capture does not hold.
+- **Boss-aiming bot:** the capture script's automatic player steered to aim at a boss's weak points, so a capture reaches a boss's later phases without a human player.
+- **Game flow / mode (M6):** the original's top-level state (mode `$32`, 16 entries: logo, title, intro story, weapon select, stage set-up, play, continue, stage clear, ending, set-up screen, demo, ...) with a sub-state each; the port's `GameFlow` runs the same modes step for step.
+- **Loop (M6):** one pass through all six stages. After the ending the game hands over to the next loop at the weapon select, one level harder, keeping score, lives and continues.
+- **LEVEL / level (M6):** LEVEL is the set-up screen's choice (easy, normal, hard); the level the game plays is copied from it at a new game and raised by one at each hand-over, so a hard loop leads to **beyond hard**, reachable only that way (or with the practice aids `--level 3` and `start-level.lua`). It decides which placement records the script skips and many enemy branches.
+- **Hand-over (M6):** the ending's last step: weapons cleared, LEVEL and the level raised, stage 1's weapon select. Beyond hard's ending has none (the game's real end).
+- **Demo (M6):** the attract mode: after 1,024 idle steps on the title the game plays one of six recorded inputs (one stage each) with a fixed starting state, then returns to the logo.
+- **Practice aid:** a port option or Mesen script that starts the game in a state the original reaches only by playing (`--stage`, `--level`, `--lives`, `--ending`, `--boss`; `start-stage.lua`, `start-level.lua`, `hold-lives.lua`); not part of the original's behaviour.
+- **Sound request (M7):** a command byte or a set load that Core asks for in a logic step (`SoundQueue`, `GameFlow.Sound`, `StageRun.Sound`); the replays compare them with what the original pushed, step for step. The host turns them into sound.
+- **SoundPort (M7):** the port's version of the main CPU's side of the four sound ports: the boot upload, set reloads and the one command per frame with its echo, driving the emulated sound chip (`Axelay.Sound`).
+- **At-once and deferred load (M7):** a set load the original uploads immediately (the game waits) or later, in the idle time its steps leave; the port counts the original's waits and does the upload in one go after the step that asked for it.
+- **Fade-out and cut (M7):** the two ways the original stops music: a fade over a few seconds (`$76`) and a stop within a frame (`$78`, queued first at a mode change, which is why the title is silent).
+- **Audio latency / low point (M7):** how much sound is queued at the device before a new buffer goes in (`audio_ms` in `AXELAY_FRAMELOG`): the time a new sound waits behind; about 50 ms in the game.
+- **Listening check (M7):** the user's by-ear comparison of the port and Mesen2 side by side, one playing at a time, screen by screen from a checklist.
+- **Game mode (M9):** Classic plays the original exactly; New allows recorded departures such as the boss rush (decision 0006). Chosen on the title or set-up screen (F6) or with `--mode classic|new`.
+- **Boss rush (M9):** the first New-mode game: the nine boss fights of the six stages (mid-bosses too) one after another, with one weapon select at the start and lives, score and lost weapons carried (`BossRush`, decision 0006).
+- **Display filter (M9):** a pass over the finished picture (`Post.fx`, `PostFilter`): sharp bilinear, scanlines, shadow mask, bloom, colour grade or CRT; F7 cycles; off draws as before.
+- **Audio filter / output stage (M9):** a host-side pass over the sound chip's output before it is played (`OutputStage`): off, clear (brighter treble with a soft limiter) or wide (clear plus stereo width and a small room); the chip and the game's sound requests are not touched.
+- **Options menu (M9):** the F1 menu in the window, in sections (Display, Sound, Game, Controls) with a description of the chosen item (`OptionsMenu`).
+- **`--dev` (M9):** the developer switch: only with it do P (freeze), N (one step), F5 (restart), F2 (reference picture) and F12 (save it) work; without it Enter is only the game's Start.

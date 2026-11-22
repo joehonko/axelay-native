@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Axelay.Assets/Axelay.Assets.csproj" />
+    <Project Path="src/Axelay.Convert/Axelay.Convert.csproj" />
+    <Project Path="src/Axelay.Core/Axelay.Core.csproj" />
+    <Project Path="src/Axelay.Game/Axelay.Game.csproj" />
+    <Project Path="src/Axelay.PackView/Axelay.PackView.csproj" />
+    <Project Path="src/Axelay.RomTools/Axelay.RomTools.csproj" />
+    <Project Path="src/Axelay.Sound/Axelay.Sound.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Axelay.Assets.Tests/Axelay.Assets.Tests.csproj" />
+    <Project Path="tests/Axelay.Convert.Tests/Axelay.Convert.Tests.csproj" />
+    <Project Path="tests/Axelay.Core.Tests/Axelay.Core.Tests.csproj" />
+    <Project Path="tests/Axelay.Game.Tests/Axelay.Game.Tests.csproj" />
+    <Project Path="tests/Axelay.RomTools.Tests/Axelay.RomTools.Tests.csproj" />
+    <Project Path="tests/Axelay.Sound.Tests/Axelay.Sound.Tests.csproj" />
+  </Folder>
+</Solution>

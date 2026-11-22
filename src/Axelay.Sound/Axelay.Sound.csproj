@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The sound chip, emulated at run time (decision 0004): SPC700, DSP (LGPL notice in Dsp.cs), boot ROM, and SoundPort, the game's
+       side of the ports. Framework-free and deterministic; reads sound sets through Axelay.Assets, never the ROM. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Axelay.Assets\Axelay.Assets.csproj" />
+  </ItemGroup>
+</Project>
