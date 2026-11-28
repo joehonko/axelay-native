@@ -17,9 +17,14 @@ public static class HostKeys
     public static bool Pressed(Keys key, KeyboardState now, KeyboardState before, bool dev) =>
         (dev || Array.IndexOf(DevKeys, key) < 0) && now.IsKeyDown(key) && !before.IsKeyDown(key);
 
-    /// <summary>The keys the game reads as its pad: with Alt held, Enter is left out (Alt+Enter is fullscreen).</summary>
-    public static KeyboardState GameKeys(KeyboardState keys) =>
-        keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt)
+    /// <summary>The keys the game reads as its pad: with Alt held, Enter is left out (Alt+Enter is fullscreen). <paramref name="holdEnter"/>:
+    /// Enter went down as Alt+Enter and is still held, so it stays out when Alt is let go first (else that would press Start, M14).</summary>
+    public static KeyboardState GameKeys(KeyboardState keys, bool holdEnter = false) =>
+        holdEnter || keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt)
             ? new KeyboardState(keys.GetPressedKeys().Where(k => k != Keys.Enter).ToArray())
             : keys;
+
+    /// <summary>Whether Enter stays held back from the game after this update: set by an Alt+Enter, kept while Enter is down.</summary>
+    public static bool HoldEnter(bool holding, bool altEnter, KeyboardState keys) =>
+        (holding || altEnter) && keys.IsKeyDown(Keys.Enter);
 }

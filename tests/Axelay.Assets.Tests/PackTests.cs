@@ -33,6 +33,30 @@ public sealed class PackTests : IDisposable
         w.Finish("test", "0000");
     }
 
+    // M14: the writer replaces a pack or an empty folder, never another folder
+    [Fact]
+    public void WriterRefusesAFolderThatIsNotAPack()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "keep.txt"), "mine");
+        Assert.Throws<IOException>(() => new PackWriter(_root));
+        Assert.True(File.Exists(Path.Combine(_root, "keep.txt")));
+        File.Delete(Path.Combine(_root, "keep.txt"));
+        WriteSample();   // empty: fine
+        WriteSample();   // a pack: replaced
+        Assert.Empty(PackValidator.Validate(_root));
+    }
+
+    // M14: '..' with backslashes cannot leave the pack either
+    [Fact]
+    public void PathsWithBackslashDotsAreRefused()
+    {
+        WriteSample();
+        var pack = Pack.Pack.Load(_root);
+        Assert.Throws<InvalidDataException>(() => pack.FullPath("palettes/..\\..\\x.json"));
+        Assert.Throws<InvalidDataException>(() => pack.FullPath("../x.json"));
+    }
+
     [Fact]
     public void WrittenPackLoadsAndValidates()
     {

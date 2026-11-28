@@ -41,7 +41,7 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
     private int _rendererStage = -1;
     private int _holdFrames;
     private KeyboardState _previousKeys;
-    private bool _paused, _reference, _saveShot;
+    private bool _paused, _reference, _saveShot, _holdEnter;
     private string _toast = "";
 
     private Settings _settings;
@@ -62,7 +62,8 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
         if (Enum.TryParse<AudioFilter>(Environment.GetEnvironmentVariable("AXELAY_AUDIO"), true, out var envAudio)) _settings = _settings with { AudioFilter = envAudio };
         _controls = ControlMap.FromSettings(_settings);
         _log = shot == null ? FrameLog.FromEnvironment(_clock) : null;
-        _audio = shot == null && !mute && !_settings.Mute ? GameAudio.TryCreate(session.Pack) : null;
+        // the settings' Mute only sets the volume to 0 (ApplyAudioSettings), so the menu can turn the sound back on (M14)
+        _audio = shot == null && !mute ? GameAudio.TryCreate(session.Pack) : null;
         ApplyAudioSettings();
         _graphics = new GraphicsDeviceManager(this)
         {
@@ -82,6 +83,8 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
     protected override void Initialize()
     {
         _session.Flow.SelectedMode = ModeOverride ?? _settings.GameMode;
+        // --boss / --skip ran their first run ahead before the mode was known (M14): run it again in the chosen mode
+        if (_shot == null && (_session.SkipToBoss || _session.SkipSteps > 0) && _session.Flow.PlayMode != _session.Flow.SelectedMode) _session.Restart();
         base.Initialize();
     }
 
@@ -157,7 +160,8 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
         if (Pressed(Keys.F6)) ToggleGameMode();
         if (Pressed(Keys.F7)) CycleFilter(1);
         _previousKeys = keys;
-        var gameKeys = HostKeys.GameKeys(keys);   // Enter is the pad's Start; Alt+Enter is the fullscreen key, not Start
+        _holdEnter = HostKeys.HoldEnter(_holdEnter, altEnter, keys);
+        var gameKeys = HostKeys.GameKeys(keys, _holdEnter);   // Enter is the pad's Start; Alt+Enter is the fullscreen key, not Start
 
         int steps = _pacer.Advance(_clock.Elapsed.TotalSeconds, _graphics.SynchronizeWithVerticalRetrace);
         if (_paused) steps = Pressed(Keys.N) ? 1 : 0;

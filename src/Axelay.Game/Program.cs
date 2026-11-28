@@ -96,7 +96,12 @@ string startStage = "stage1";
 int stageAt = rest.IndexOf("--stage");
 if (stageAt >= 0 && stageAt + 1 < rest.Count)
 {
-    startStage = $"stage{int.Parse(rest[stageAt + 1])}";
+    if (!int.TryParse(rest[stageAt + 1], out int sn) || sn is < 1 or > 6)
+    {
+        Console.Error.WriteLine("--stage needs a stage number from 1 to 6");
+        return 1;
+    }
+    startStage = $"stage{sn}";
     rest.RemoveRange(stageAt, 2);
 }
 // --ending [level 0-3] (M6 step 8): practice aid, start at stage 6's clear, so the ending plays at once (level: 0 easy, 1 normal (default),
@@ -142,6 +147,7 @@ int endingShotAt = rest.IndexOf("--shot-ending");
 if (endingShotAt >= 0)
 {
     endingShot = rest.Skip(endingShotAt + 1).Take(2).ToList();
+    if (endingShot.Count < 2) { Console.Error.WriteLine("--shot-ending needs <steps> <out.png>"); return 1; }
     rest.RemoveRange(endingShotAt, 3);
 }
 // --boss: start at stage 2 (or the --stage given) and run ahead to its boss (F5 too; StageSession.SkipToBoss)
@@ -262,6 +268,12 @@ if (shotAt >= 0)
 string? packDir = null;
 try { packDir = ResolvePack(rest.Count > 0 ? rest[0] : null, romArg); }
 catch (Axelay.Convert.PackSetupException e) { Console.Error.WriteLine(e.Message); return 1; }
+catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
+{
+    // a damaged pack, or a pack folder that cannot be written or replaced (M14): a message, not a stack trace
+    Console.Error.WriteLine($"The asset pack could not be read or set up: {e.Message}");
+    return 1;
+}
 if (endingShot != null && packDir != null)
 {
     MenuShots.EndingSteps(Pack.Load(packDir), endingLevel ?? 1, int.Parse(endingShot[0]), endingShot[1]);

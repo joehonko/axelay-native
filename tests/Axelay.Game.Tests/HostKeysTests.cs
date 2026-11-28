@@ -27,6 +27,34 @@ public class HostKeysTests
         Assert.True(HostKeys.Pressed(Keys.Enter, altEnter, None, dev: false));   // the host's fullscreen key
     }
 
+    // M14: Alt let go before Enter after Alt+Enter must not press Start
+    [Fact]
+    public void EnterHeldAfterAltEnterIsNotStart()
+    {
+        var altEnter = new KeyboardState(Keys.LeftAlt, Keys.Enter);
+        var enter = new KeyboardState(Keys.Enter);
+        bool hold = HostKeys.HoldEnter(false, altEnter: true, altEnter);
+        hold = HostKeys.HoldEnter(hold, altEnter: false, enter);   // Alt released, Enter still down
+        Assert.True(hold);
+        Assert.Equal(Pad.None, Controls.Read(HostKeys.GameKeys(enter, hold), default, ControlMap.Default()));
+        hold = HostKeys.HoldEnter(hold, altEnter: false, None);    // Enter released: Start works again
+        Assert.False(hold);
+        Assert.Equal(Pad.Start, Controls.Read(HostKeys.GameKeys(enter, hold), default, ControlMap.Default()));
+    }
+
+    // M14: the host keys F1 (menu), F6 (game mode) and F7 (filter) cannot be put on a game button
+    [Theory]
+    [InlineData(Keys.F1)]
+    [InlineData(Keys.F6)]
+    [InlineData(Keys.F7)]
+    public void HostFunctionKeysCannotBeBound(Keys key)
+    {
+        var map = ControlMap.Default();
+        Assert.False(map.Bind(Pad.B, key));
+        var fromFile = ControlMap.FromSettings(new Settings { KeyMap = new() { ["B"] = key.ToString() } });
+        Assert.Equal(ControlMap.Default().KeyFor(Pad.B), fromFile.KeyFor(Pad.B));
+    }
+
     [Theory]
     [InlineData(Keys.P)]
     [InlineData(Keys.N)]

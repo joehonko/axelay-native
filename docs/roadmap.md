@@ -17,6 +17,8 @@ Re-planned 2026-10-10 for the native approach (decision 0003); revised 2026-10-1
 | M10 | Publication | **Done 2026-11-22** (decision 0007; export made, push is the user's call) (see "M10: publication" below): first-run pack build from the player's ROM, code-only public repository with clean history, docs without disassembly snippets, public README, decision replacing 0003's "not for publication" | A fresh clone with no game files builds its pack from a ROM the player picks and plays |
 | M11 | CRT look v2 | **Done 2026-11-23** (`milestone-11.md` "Milestone 11 results"): two new display filters, CRT v2 light and heavy (`Crt2.fx`, a pass chain in `PostFilter`): beam profile, aperture grille, halation, and in heavy also curvature, signal smear and phosphor decay; recipe in the techniques document; the user judged both in play | The user judges both tiers in play (met) |
 | M12 | Sharper picture | **Done 2026-11-24** (`milestone-12.md`): the game declares itself DPI aware at start, so it draws at the monitor's real resolution under Windows display scaling (1920 x 1080 instead of 1536 x 864 here); `AXELAY_DPI=off` for the old behaviour | Fullscreen back buffer at the real resolution (met); the user checked it by eye (met, 2026-11-27) |
+| M13 | Stage 6 picture bugs | **Done 2026-11-28** (`milestone-13.md`): the turret artifact and the leftover line pair were sprite pictures missing from the pack (drawn as a placeholder tile); stage 3 and 6 lists completed from a sweep and the computed draws, guard test `ComputedPictureTests` | Both items gone by eye (met, 2026-11-28) |
+| M14 | Full code review | **Done 2026-11-28** (`milestone-14.md`): `/code-review` of Game, Assets, Convert, Sound and Core's flow paths; 11 of 12 findings fixed (saved Mute could not be undone, F1/F6/F7 bindable, Alt+Enter release paused, the converter wiped any output folder, pack setup errors, rebuild safety), 1 recorded; no Core behaviour changed | All tests pass (605), findings recorded (met, 2026-11-28) |
 
 ## Model per milestone
 User decision (2026-10-11): one model for the whole milestone session, no switching mid-session (switching costs more tokens than it saves). If a milestone needs Opus at any point, the whole session runs on Opus. Reasoning: reading the original's code and finding unknown data formats is where errors are costly and hard to notice, so it gets the strongest model; well-defined work checked by replay tests is fine on a faster one. The handover at the end of each milestone (CLAUDE.md status) says which model the next one needs.
@@ -35,6 +37,8 @@ User decision (2026-10-11): one model for the whole milestone session, no switch
 | M10 | Sonnet 5.5 | Publication (named at the M9 handover, 2026-11-22): no new ROM research; the work is the first-run flow around the existing converter, repository hygiene, docs and a decision, all checkable by tests and by a fresh clone. Opus 5.5 only if a session must read the original (for example to judge whether a table in code is the original's data) |
 | M11 | Sonnet 5.5 | CRT look v2 (named at the M10 handover); the wrap-up ran on Opus 5.5 after the user switched |
 | M12 | Opus 5.5 | Sharper picture; ran in the M11 session after the user switched to Opus 5.5 (small host change, Sonnet 5.5 would do) |
+| M13 | Sonnet 5.5 | Stage 6 picture bugs; the wrap-up ran on Opus 5.5 after the user switched |
+| M14 | Opus 5.5 | Full code review (one session) |
 
 Haiku 5.5 only for small chores (doc tidying, renames), not for a milestone. Fable 5.1 not assessed.
 

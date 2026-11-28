@@ -2,11 +2,25 @@
 
 Moved out of CLAUDE.md on 2026-10-17 so that every session does not load them. Read the section you need (by heading); the newest milestone is first.
 
+## Carried into Milestone 15
+Added 2026-11-28 at the end of M14 (`milestone-14.md`).
+- **Where M15 starts:** not chosen yet; ask the user. Candidates: the user's check of M14 findings 1.1 (unmute after a saved Mute) and 1.6 (Alt+Enter, Alt released first); a new public release with M13 and M14 (method in "Carried into Milestone 13"); the open items carried from M14 below (demo divergence at play step 609, stage 6 palette entry 142, `$76`/`$5F` boss warning, the M9 display filters' look, the README gamepad claim); the M8 ideas.
+- **Recorded, not fixed (M14 finding 2.6):** a pack with another manifest version is reported as unreadable, not as outdated. Only version 1 exists; when `Manifest.CurrentVersion` is raised, make an older version an `OutdatedPackException` so the game offers a rebuild.
+- **Changed behaviour (M14):** a saved Mute now only sets the volume to 0 (the sound chip runs, so unmuting works at once); `PackWriter` refuses a non-empty folder without `manifest.json`; `PackSetup.Build` sets the old pack aside until the new one is in.
+- **Lesson (M14):** `/code-review` at medium on one folder at a time fitted one session. Most real findings were in host glue (keys, settings, first-run errors), none in replay-tested Core code. Verify each finding before fixing: one (PNG indices) was already handled in `PngImage.CreateIndexed`.
+
+## Carried into Milestone 14
+Added 2026-11-28 at the end of M13 (`milestone-13.md`).
+- **Where M14 starts:** not chosen yet; ask the user. Candidates: a code review of the whole codebase (host, renderer, recent filters, DPI, first-run flow), the remaining open items (first demo divergence at play step 609, stage 6 palette entry 142, whether `$76`/`$5F` are the boss warning, the M9 display filters' look not judged, the README gamepad claim not run), a new public release with the M13 fix (method in "Carried into Milestone 13"), the M8 ideas (art workflow, replacement music, new content).
+- **Lesson (M13):** a definition the pack lacks is drawn as a blank placeholder tile, silently. Lists built from one recorded run miss pictures picked by heading or height: check computed ranges against `frames.json` (`ComputedPictureTests`) and run `MissingPictureSweep` (skipped probe; remove the Skip, run with `--filter`, read `%TEMP%/axelay-missing.txt`) after adding enemies. Its `$F0F8`-`$FFFE` entries are leftover words, not gaps.
+- **Stage 6 open items closed:** the turret artifact and the line pair (`rom-notes.md` "Milestone 13 results").
+
 ## Carried into Milestone 13
 Added 2026-11-24 at the end of M12 (`milestone-12.md`).
 - **Where M13 starts:** not chosen yet; ask the user. Candidates left from the M12 list: the open items (M9 and M10 lists in "Carried into Milestone 11"), a new public release with the CRT filters and the DPI change.
 - **New structure (M12):** `DpiAwareness.Enable()` is the first thing `Program.cs` does; windowed sizes are now real pixels (a scale-3 window looks smaller on a scaled desktop).
 - **Tooling:** `AXELAY_DPI=off` gives the old scaled behaviour for comparisons.
+- **Second public release pushed (2026-11-27, user's go-ahead):** M11 and M12 as commit `384238a` on top of the initial commit in `user/axelay-native` (no force push). Method that works for later releases: run `tools/public/export-public.ps1 -Dest <scratch folder> -Force` (its safety checks run there), then in `<local folder>` `git rm -rq .`, copy the export's tracked files over, `git add -A`, check the staged list is only the expected files, commit (the clone's neutral author), build and test a fresh clone of it, push normally.
 
 ## Carried into Milestone 12
 Added 2026-11-23 at the end of M11. Results: `milestone-11.md` "Milestone 11 results".

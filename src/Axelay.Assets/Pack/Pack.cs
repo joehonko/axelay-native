@@ -35,7 +35,7 @@ public sealed class Pack
 
     public string FullPath(string relative)
     {
-        if (Path.IsPathRooted(relative) || relative.Split('/').Contains(".."))
+        if (Path.IsPathRooted(relative) || relative.Split('/', '\\').Contains(".."))   // both separators (M14)
             throw new InvalidDataException($"Pack path '{relative}' must be relative and stay inside the pack.");
         return Path.Combine(Root, relative.Replace('/', Path.DirectorySeparatorChar));
     }

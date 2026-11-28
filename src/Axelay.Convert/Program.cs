@@ -17,6 +17,7 @@ var outDir = rest.Count > 1 ? rest[1] : Path.Combine("assets", "base");
 Manifest manifest;
 try { manifest = BasePackConverter.Convert(SnesRom.Load(rest[0]), outDir, BootRomFile.Load(bootPath, rest[0])); }
 catch (PackSetupException e) { Console.Error.WriteLine(e.Message); return 1; }
+catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException) { Console.Error.WriteLine(e.Message); return 1; }
 var problems = PackValidator.Validate(outDir);
 Console.WriteLine($"{outDir}: {manifest.Files.Count} files, {manifest.Skipped.Count} skipped items");
 foreach (var s in manifest.Skipped) Console.WriteLine($"  skipped {s.Item}: {s.Reason}");

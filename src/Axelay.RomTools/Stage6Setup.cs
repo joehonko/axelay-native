@@ -81,7 +81,12 @@ public static class Stage6Setup
         // the third form $D3E7/$D3EB, the shooters $C2 $D3F3-$D3FF, the probe $C1's bars $D417-$D423 and sparks $D427-$D443
         0xD3E7, 0xD3EB, 0xD3EF, 0xD3F3, 0xD3F7, 0xD3FB, 0xD3FF, 0xD403, 0xD407, 0xD40B, 0xD40F, 0xD413, 0xD417, 0xD41B, 0xD41F, 0xD423,
         0xD427, 0xD42B, 0xD42F, 0xD433, 0xD437, 0xD43B, 0xD43F, 0xD443,
-        0xDEA9, 0xDEAD, 0xDEB1, 0xDF31, 0xDF35   // the mirrors $C0's flames and their shots (pool A $2E, $2F)
+        0xDEA9, 0xDEAD, 0xDEB1, 0xDF31, 0xDF35,   // the mirrors $C0's flames and their shots (pool A $2E, $2F)
+        // M13: pictures the lists above lacked (found by the missing-picture sweep and by reading the computed draws; the port drew a blank
+        // placeholder tile for them): the ceiling turret $1B aiming down $C85B, the hull part $C53F, the carrier shot $33 moving right $C963,
+        // the rocket $1C / $E2 headings $C973-$C97F, the path flyer's headings $CA27-$CA37 and $CA53/$CA57, the arm piece $CBD7, $CADB,
+        // the drone $BD $D2EF
+        0xC85B, 0xC53F, 0xC963, 0xC973, 0xC977, 0xC97B, 0xC97F, 0xCA27, 0xCA2B, 0xCA2F, 0xCA33, 0xCA37, 0xCA53, 0xCA57, 0xCBD7, 0xCADB, 0xD2EF
     ];
 
     /// <summary>The base part (the interior; docs/stage6-findings.md section 9): script command $10 at position 3,248 switches the picture to

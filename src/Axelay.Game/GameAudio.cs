@@ -168,10 +168,10 @@ public sealed class GameAudio : IDisposable
     {
         _stop = true;
         _signal.Release();
-        _thread.Join(1000);
+        bool joined = _thread.Join(1000);
         _out.Stop();
         _out.Dispose();
-        if (_wav != null) FinishWav(_wav);
+        if (_wav != null && joined) FinishWav(_wav);   // never under the audio thread's feet (M14)
     }
 
     private static void FinishWav(BinaryWriter w)

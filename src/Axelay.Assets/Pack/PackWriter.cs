@@ -18,7 +18,13 @@ public sealed class PackWriter
     public PackWriter(string root)
     {
         _root = root;
-        if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        if (Directory.Exists(root))
+        {
+            // only a pack (or an empty folder) is replaced: a mistyped output folder is never wiped (M14)
+            if (!File.Exists(Path.Combine(root, "manifest.json")) && Directory.EnumerateFileSystemEntries(root).Any())
+                throw new IOException($"{root} exists and is not a pack (no manifest.json); refusing to replace it.");
+            Directory.Delete(root, recursive: true);
+        }
         Directory.CreateDirectory(root);
     }
 

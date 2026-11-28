@@ -73,8 +73,16 @@ public static class PackSetup
             var problems = PackValidator.Validate(temp);
             if (problems.Count > 0)
                 throw new PackSetupException("The built pack failed validation: " + string.Join("; ", problems.Take(3)));
-            if (Directory.Exists(packDir)) Directory.Delete(packDir, recursive: true);
-            Directory.Move(temp, packDir);
+            // the old pack is set aside, not deleted, until the new one is in place (M14: a failed move keeps it)
+            string? old = Directory.Exists(packDir) ? Path.Combine(parent, ".pack-old-" + Guid.NewGuid().ToString("N")) : null;
+            if (old != null) Directory.Move(packDir, old);
+            try { Directory.Move(temp, packDir); }
+            catch
+            {
+                if (old != null) Directory.Move(old, packDir);
+                throw;
+            }
+            if (old != null) Directory.Delete(old, recursive: true);
             log?.Invoke($"Pack ready: {packDir}");
         }
         finally

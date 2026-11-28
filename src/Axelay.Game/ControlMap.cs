@@ -18,7 +18,8 @@ public sealed class ControlMap
     /// <summary>Keys the host uses for itself (never bound to a button).</summary>
     public static readonly HashSet<Keys> Reserved =
     [
-        Keys.Escape, Keys.P, Keys.N, Keys.F2, Keys.F3, Keys.F4, Keys.F5, Keys.F8, Keys.F9, Keys.F10, Keys.F11, Keys.F12,
+        Keys.Escape, Keys.P, Keys.N, Keys.F1, Keys.F2, Keys.F3, Keys.F4, Keys.F5, Keys.F6, Keys.F7, Keys.F8, Keys.F9, Keys.F10,
+        Keys.F11, Keys.F12,
         Keys.LeftAlt, Keys.RightAlt,
     ];
 
