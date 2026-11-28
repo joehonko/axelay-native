@@ -45,7 +45,7 @@ public static class OptionsMenu
             new(MenuItemId.IntegerScale, "Integer scale", ["Picture only at whole multiples, with black", "borders: all pixels the same size. Hotkey F10."]),
             new(MenuItemId.Vsync, "Vsync", ["Waits for the screen refresh: no tearing.", "Off: steps by the clock. Hotkey F8."]),
             new(MenuItemId.SmoothBend, "Smooth bend", ["On: the horizon bends smoothly at full size.", "Off: as the original lines. Top-view stages, F9."]),
-            new(MenuItemId.DisplayFilter, "Display filter", ["Picture look: sharp bilinear, scanlines, mask,", "bloom, colour grade or CRT. Hotkey F7."]),
+            new(MenuItemId.DisplayFilter, "Display filter", ["Picture look: sharp, scanlines, mask, bloom,", "grade, CRT, CRT v2 light or heavy. Hotkey F7."]),
         ]),
         new("Sound",
         [

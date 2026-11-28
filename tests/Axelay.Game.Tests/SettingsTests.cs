@@ -44,7 +44,31 @@ public class SettingsTests
         var f = DisplayFilter.Off;
         for (int i = 0; i < Enum.GetValues<DisplayFilter>().Length; i++) f = DisplayFilters.Next(f);
         Assert.Equal(DisplayFilter.Off, f);
-        Assert.Equal(DisplayFilter.Crt, DisplayFilters.Next(DisplayFilter.Off, -1));
+        Assert.Equal(DisplayFilter.CrtHeavy, DisplayFilters.Next(DisplayFilter.Off, -1));
+        Assert.Equal(DisplayFilter.CrtLight, DisplayFilters.Next(DisplayFilter.Crt));
+    }
+
+    [Fact]
+    public void CrtV2FiltersKeepTheOldNumbersAndSurviveTheFile()
+    {
+        // saved settings from before M11 hold the old filters by name or number: the new ones go after them
+        Assert.Equal(6, (int)DisplayFilter.Crt);
+        Assert.Equal("CRT v2 light", DisplayFilters.Label(DisplayFilter.CrtLight));
+        Assert.Equal("CRT v2 heavy", DisplayFilters.Label(DisplayFilter.CrtHeavy));
+        var path = TempFile();
+        Assert.True((new Settings() with { Filter = DisplayFilter.CrtHeavy }).Save(path));
+        Assert.Equal(DisplayFilter.CrtHeavy, Settings.Load(path).Filter);
+    }
+
+    [Fact]
+    public void PhosphorDecayDependsOnTimeNotDraws()
+    {
+        Assert.Equal(PostFilter.DecayPerSixtieth, PostFilter.DecayAfter(1 / 60.0988), 3);
+        // two draws of half a step each leave the same as one draw of a whole step
+        float half = PostFilter.DecayAfter(0.5 / 60.0988);
+        Assert.Equal(PostFilter.DecayAfter(1 / 60.0988), half * half, 3);
+        Assert.Equal(1f, PostFilter.DecayAfter(0));
+        Assert.Equal(0f, PostFilter.DecayAfter(0.1));
     }
 
     [Fact]

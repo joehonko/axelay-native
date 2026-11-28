@@ -26,6 +26,10 @@ using Axelay.Assets.Pack;
 using Axelay.Core.Stage;
 using Axelay.Game;
 
+// M12: draw at the monitor's real resolution under Windows display scaling (before any window exists)
+var dpi = DpiAwareness.Enable();
+if (dpi != "per-monitor") Console.WriteLine($"display scaling awareness: {dpi}");
+
 var rest = args.ToList();
 // --mute (M7 step 4): no sound (the picture checks never play it)
 bool mute = rest.Remove("--mute");

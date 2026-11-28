@@ -10,12 +10,13 @@
   </ItemGroup>
 
   <!-- Shaders are compiled with the local tool dotnet-mgfxc (.config/dotnet-tools.json; run `dotnet tool restore` once). -->
-  <Target Name="CompileShaders" BeforeTargets="CoreBuild" Inputs="Shaders\Stage.fx;Shaders\SideView.fx;Shaders\Flooded.fx;Shaders\Post.fx" Outputs="$(OutDir)Stage.mgfxo;$(OutDir)SideView.mgfxo;$(OutDir)Flooded.mgfxo;$(OutDir)Post.mgfxo">
+  <Target Name="CompileShaders" BeforeTargets="CoreBuild" Inputs="Shaders\Stage.fx;Shaders\SideView.fx;Shaders\Flooded.fx;Shaders\Post.fx;Shaders\Crt2.fx" Outputs="$(OutDir)Stage.mgfxo;$(OutDir)SideView.mgfxo;$(OutDir)Flooded.mgfxo;$(OutDir)Post.mgfxo;$(OutDir)Crt2.mgfxo">
     <MakeDir Directories="$(OutDir)" />
     <Exec Command="dotnet mgfxc Shaders/Stage.fx &quot;$(OutDir)Stage.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
     <Exec Command="dotnet mgfxc Shaders/SideView.fx &quot;$(OutDir)SideView.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
     <Exec Command="dotnet mgfxc Shaders/Flooded.fx &quot;$(OutDir)Flooded.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
     <Exec Command="dotnet mgfxc Shaders/Post.fx &quot;$(OutDir)Post.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Exec Command="dotnet mgfxc Shaders/Crt2.fx &quot;$(OutDir)Crt2.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>
 
   <ItemGroup>

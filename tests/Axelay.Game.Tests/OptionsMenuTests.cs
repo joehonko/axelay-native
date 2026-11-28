@@ -100,7 +100,7 @@ public class OptionsMenuTests
         Assert.False(OptionsMenu.Change(MenuItemId.Vsync, s, 1).Vsync);
         Assert.False(OptionsMenu.Change(MenuItemId.SmoothBend, s, 1).SmoothBend);
         Assert.Equal(DisplayFilter.SharpBilinear, OptionsMenu.Change(MenuItemId.DisplayFilter, s, 1).Filter);
-        Assert.Equal(DisplayFilter.Crt, OptionsMenu.Change(MenuItemId.DisplayFilter, s, -1).Filter);
+        Assert.Equal(DisplayFilter.CrtHeavy, OptionsMenu.Change(MenuItemId.DisplayFilter, s, -1).Filter);
         Assert.True(OptionsMenu.Change(MenuItemId.Mute, s, 1).Mute);
         Assert.Equal(0.9f, OptionsMenu.Change(MenuItemId.Volume, s, -1).Volume);
         Assert.Equal(1f, OptionsMenu.Change(MenuItemId.Volume, s, 1).Volume);

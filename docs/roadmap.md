@@ -15,6 +15,8 @@ Re-planned 2026-10-10 for the native approach (decision 0003); revised 2026-10-1
 | M8 | Polish and new things | **Done 2026-11-21, options and controls only** (`milestone-8.md`): settings file (`%AppData%/Axelay/settings.json`), display hotkeys F8-F11, control rebinding (F3, F4); 516 tests. Art workflow for redrawn packs, replacement music and new content not done (ideas in `handover-notes.md` "Carried into Milestone 9"); the user checked the hotkeys and rebinding by hand (all work) | Met |
 | M9 | Polish, filters, sound clarity, classic/new mode | **Done 2026-11-22** (`milestone-9.md` "Milestone 9 results", `rom-notes.md` "Milestone 9 results"): game mode (decision 0006), F1 options menu in sections with descriptions, hypothesis runs, display filters (F7), audio output stage, stage 6 machine's hit flash, boss rush in New mode (nine fights), Enter only Start with the original's pause sound, developer keys behind `--dev`; the user checked the sound, the flash, the boss rush, the menu and the pause (CRT look v2 moved after publication, 2026-11-22) | Met |
 | M10 | Publication | **Done 2026-11-22** (decision 0007; export made, push is the user's call) (see "M10: publication" below): first-run pack build from the player's ROM, code-only public repository with clean history, docs without disassembly snippets, public README, decision replacing 0003's "not for publication" | A fresh clone with no game files builds its pack from a ROM the player picks and plays |
+| M11 | CRT look v2 | **Done 2026-11-23** (`milestone-11.md` "Milestone 11 results"): two new display filters, CRT v2 light and heavy (`Crt2.fx`, a pass chain in `PostFilter`): beam profile, aperture grille, halation, and in heavy also curvature, signal smear and phosphor decay; recipe in the techniques document; the user judged both in play | The user judges both tiers in play (met) |
+| M12 | Sharper picture | **Done 2026-11-24** (`milestone-12.md`): the game declares itself DPI aware at start, so it draws at the monitor's real resolution under Windows display scaling (1920 x 1080 instead of 1536 x 864 here); `AXELAY_DPI=off` for the old behaviour | Fullscreen back buffer at the real resolution (met); the user checked it by eye (met, 2026-11-27) |
 
 ## Model per milestone
 User decision (2026-10-11): one model for the whole milestone session, no switching mid-session (switching costs more tokens than it saves). If a milestone needs Opus at any point, the whole session runs on Opus. Reasoning: reading the original's code and finding unknown data formats is where errors are costly and hard to notice, so it gets the strongest model; well-defined work checked by replay tests is fine on a faster one. The handover at the end of each milestone (CLAUDE.md status) says which model the next one needs.
@@ -31,6 +33,8 @@ User decision (2026-10-11): one model for the whole milestone session, no switch
 | M8 | Sonnet 5.5 | Polish (named at the M7 handover, 2026-11-20); a session that must read new routines of the original runs on Opus 5.5 |
 | M9 | Sonnet 5.5 | Polish, filters, audio output stage, mode option (named 2026-11-21); Opus 5.5 only if a session must read new routines |
 | M10 | Sonnet 5.5 | Publication (named at the M9 handover, 2026-11-22): no new ROM research; the work is the first-run flow around the existing converter, repository hygiene, docs and a decision, all checkable by tests and by a fresh clone. Opus 5.5 only if a session must read the original (for example to judge whether a table in code is the original's data) |
+| M11 | Sonnet 5.5 | CRT look v2 (named at the M10 handover); the wrap-up ran on Opus 5.5 after the user switched |
+| M12 | Opus 5.5 | Sharper picture; ran in the M11 session after the user switched to Opus 5.5 (small host change, Sonnet 5.5 would do) |
 
 Haiku 5.5 only for small chores (doc tidying, renames), not for a milestone. Fable 5.1 not assessed.
 
@@ -59,5 +63,5 @@ Planned steps:
 5. **Publish from a fresh repository with clean history**; the current repository stays private.
 6. **New decision** replacing the "not for publication" part of decision 0003, noting the open trademark question (the name, the Konami logo drawn from the ROM).
 
-## After publication: CRT look v2 (user decision 2026-11-22)
+## After publication: CRT look v2 (user decision 2026-11-22; done as M11, 2026-11-23)
 Moved out of M9 (was its optional step 6) to follow the publication milestone. Own shaders written from the ideas (no copied code; personal use), on top of step 3's `Post.fx`: beam profile that widens with brightness, halation from a small low-resolution blur chain, phosphor decay (previous-frame blend, off by default), then optional signal smear and screen curvature; light and heavy tiers; best judged at 1440p or more. References to read: CRT-Royale, CRT-Guest-Advanced, Lottes CRT (all open source). Recipes go in the techniques document.

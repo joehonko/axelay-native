@@ -422,9 +422,27 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
     private readonly string? _record = Environment.GetEnvironmentVariable("AXELAY_RECORD");
     private int _recorded;
 
+    // AXELAY_RECORD_FULL=1 with AXELAY_RECORD: full window size instead, every 60th draw, at most 20 (to judge display filters, M11)
+    private readonly bool _recordFull = Environment.GetEnvironmentVariable("AXELAY_RECORD_FULL") == "1";
+    private int _draws;
+
     protected override void EndDraw()
     {
-        if (_record != null && _recorded < 2000)
+        if (_record != null && _recordFull)
+        {
+            if (_draws++ % 60 == 59 && _recorded < 20)
+            {
+                int fw = GraphicsDevice.PresentationParameters.BackBufferWidth, fh = GraphicsDevice.PresentationParameters.BackBufferHeight;
+                var full = new Color[fw * fh];
+                GraphicsDevice.GetBackBufferData(full);
+                using var ft = new Texture2D(GraphicsDevice, fw, fh);
+                ft.SetData(full);
+                Directory.CreateDirectory(_record);
+                using var ff = File.Create(Path.Combine(_record, $"f{_session.Steps:D6}-{_recorded++:D4}.png"));
+                ft.SaveAsPng(ff, fw, fh);
+            }
+        }
+        else if (_record != null && _recorded < 2000)
         {
             int w = GraphicsDevice.PresentationParameters.BackBufferWidth, h = GraphicsDevice.PresentationParameters.BackBufferHeight;
             var data = new Color[w * h];

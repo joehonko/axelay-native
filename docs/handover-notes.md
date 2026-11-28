@@ -2,6 +2,19 @@
 
 Moved out of CLAUDE.md on 2026-10-17 so that every session does not load them. Read the section you need (by heading); the newest milestone is first.
 
+## Carried into Milestone 13
+Added 2026-11-24 at the end of M12 (`milestone-12.md`).
+- **Where M13 starts:** not chosen yet; ask the user. Candidates left from the M12 list: the open items (M9 and M10 lists in "Carried into Milestone 11"), a new public release with the CRT filters and the DPI change.
+- **New structure (M12):** `DpiAwareness.Enable()` is the first thing `Program.cs` does; windowed sizes are now real pixels (a scale-3 window looks smaller on a scaled desktop).
+- **Tooling:** `AXELAY_DPI=off` gives the old scaled behaviour for comparisons.
+
+## Carried into Milestone 12
+Added 2026-11-23 at the end of M11. Results: `milestone-11.md` "Milestone 11 results".
+- **Where M12 starts:** not chosen yet; ask the user. Candidates: DPI awareness (the game draws at 1536 x 864 on a scaled 1080p fullscreen; more pixels help the CRT looks), the open items below, a new public release with the CRT filters (steps in "Carried into Milestone 11").
+- **New structure (M11):** `Shaders/Crt2.fx` is compiled by the same csproj target as the other shaders; `PostFilter` runs a pass chain only for the v2 filters (history targets for decay, 128 x 112 glow targets for halation); the old filters keep their single pass.
+- **Open items (unchanged):** M10 and M9 lists in "Carried into Milestone 11". The M9 filters' look is still not judged (the v2 ones are).
+- **Tooling lessons (M11):** `AXELAY_RECORD_FULL=1` (with `AXELAY_RECORD`) saves full-size window pictures every 60th draw, at most 20: use it with `AXELAY_FRAMELOG` and `AXELAY_FRAMELOG_SECONDS` for a run that ends by itself; pass `assets/base` as the first argument while a stale `%AppData%/Axelay/pack` exists. The options menu's description lines are limited to two, each no wider than the menu hint (a test checks).
+
 ## Carried into Milestone 11
 Added 2026-11-22 at the end of M10 (step 6). Results: `milestone-10.md` "Milestone 10 results", decision 0007. Tests and next build folder: CLAUDE.md status.
 - **Where M11 starts:** CRT look v2 (roadmap "After publication"): beam profile, halation, optional phosphor decay and curvature on top of `Post.fx`; planning first. Model: Sonnet 5.5.
