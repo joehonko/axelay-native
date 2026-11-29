@@ -3,7 +3,7 @@ namespace Axelay.Game;
 /// <summary>The items of the F1 options menu, in the order they are shown and chosen.</summary>
 public enum MenuItemId
 {
-    Fullscreen, WindowScale, IntegerScale, Vsync, SmoothBend, DisplayFilter,
+    Fullscreen, WindowScale, IntegerScale, Vsync, SmoothBend, SmoothMotion, DisplayFilter,
     Mute, Volume, AudioFilter,
     GameMode,
     RebindControls, ResetControls,
@@ -45,6 +45,7 @@ public static class OptionsMenu
             new(MenuItemId.IntegerScale, "Integer scale", ["Picture only at whole multiples, with black", "borders: all pixels the same size. Hotkey F10."]),
             new(MenuItemId.Vsync, "Vsync", ["Waits for the screen refresh: no tearing.", "Off: steps by the clock. Hotkey F8."]),
             new(MenuItemId.SmoothBend, "Smooth bend", ["On: the horizon bends smoothly at full size.", "Off: as the original lines. Top-view stages, F9."]),
+            new(MenuItemId.SmoothMotion, "Smooth motion", ["On: on screens faster than 60 Hz, motion drawn", "between game frames, up to a frame later."]),
             new(MenuItemId.DisplayFilter, "Display filter", ["Picture look: sharp, scanlines, mask, bloom,", "grade, CRT, CRT v2 light or heavy. Hotkey F7."]),
         ]),
         new("Sound",
@@ -82,6 +83,7 @@ public static class OptionsMenu
         MenuItemId.IntegerScale => s with { IntegerScale = !s.IntegerScale },
         MenuItemId.Vsync => s with { Vsync = !s.Vsync },
         MenuItemId.SmoothBend => s with { SmoothBend = !s.SmoothBend },
+        MenuItemId.SmoothMotion => s with { SmoothMotion = !s.SmoothMotion },
         MenuItemId.DisplayFilter => s with { Filter = DisplayFilters.Next(s.Filter, step) },
         MenuItemId.Mute => s with { Mute = !s.Mute },
         MenuItemId.Volume => s with { Volume = Math.Clamp((float)Math.Round(s.Volume + 0.1f * step, 1), 0f, 1f) },
@@ -101,6 +103,7 @@ public static class OptionsMenu
         MenuItemId.IntegerScale => $"Integer scale: {OnOff(s.IntegerScale)}",
         MenuItemId.Vsync => $"Vsync: {OnOff(s.Vsync)}",
         MenuItemId.SmoothBend => $"Smooth bend: {OnOff(s.SmoothBend)}",
+        MenuItemId.SmoothMotion => $"Smooth motion: {OnOff(s.SmoothMotion)}",
         MenuItemId.DisplayFilter => $"Display filter: {DisplayFilters.Label(s.Filter)}",
         MenuItemId.Mute => $"Mute: {OnOff(s.Mute)}{(!c.HasAudio && !s.Mute ? " (no sound device)" : "")}",
         MenuItemId.Volume => $"Volume: {(int)Math.Round(s.Volume * 100)}%",

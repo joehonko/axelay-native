@@ -432,7 +432,7 @@ public sealed class GameFlow
         else
             Run = _newRun(new StageStart(Progress.StageIndex, Progress, _clock, _rng.State, _carry)
             {
-                Loadout = [.. _loadout], RapidFire = _rapidFire, Difficulty = _difficulty, Map = _map,
+                Loadout = [.. _loadout.Select(w => (ushort)(w & ~WeaponSlots.LostBit))], RapidFire = _rapidFire, Difficulty = _difficulty, Map = _map,   // chosen weapons: the setup gives each its tiles (the rush re-loses its lost ones below; M15 step 2)
             });
         if (InBossRush && _carry != null)   // the rush: the stage's spawn restored the weapons; those lost before stay lost (decision 0006)
             for (int k = 0; k < WeaponSlots.Count; k++) if ((_carry.Loadout[k] & WeaponSlots.LostBit) != 0) Run.Weapons.Slots.Lose(k);

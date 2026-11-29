@@ -1,6 +1,7 @@
 using Axelay.Assets.Pack;
 using Axelay.Assets.Png;
 using Axelay.Core.Objects;
+using Axelay.Core.Player;
 using Microsoft.Xna.Framework;
 
 namespace Axelay.Game;
@@ -24,6 +25,11 @@ public sealed class SpriteLayer
     private readonly EnemyCycle? _enemyCycle;
 
     public Color[] Texels { get; } = new Color[Width * Lines];
+
+    /// <summary>The weapons whose tiles the page holds, by slot: the three chosen ones, lost or not (the weapon select loads all
+    /// three; a weapon New mode's boss rush carries in lost comes back at a respawn and needs its tiles then, M15 step 2).</summary>
+    public static IReadOnlyList<int> LoadoutOf(WeaponSlots slots) =>
+        [.. Enumerable.Range(0, 3).Select(s => slots[s] & ~WeaponSlots.LostBit)];
 
     public SpriteLayer(Pack pack, StageFile stage, IReadOnlyList<int> loadout)
     {
@@ -51,7 +57,7 @@ public sealed class SpriteLayer
         var spawn = _shipFrames[1];
         Copy(spawn.Sheet, spawn.FirstTile, 8, 8);
         Copy(spawn.Sheet, spawn.FirstTile + 16, 24, 8);
-        _copy = Copy;
+        _copy = (sheet, sheetTile, pageTile, count) => { Copy(sheet, sheetTile, pageTile, count); _copies++; };
         _initial = _tiles.Select(t => (byte[])t.Clone()).ToArray();
         _loads = (stage.TileLoads ?? []).ToDictionary(l => l.Argument);
     }
@@ -60,7 +66,8 @@ public sealed class SpriteLayer
     private readonly byte[][] _initial;
     private readonly Dictionary<int, TileLoadInfo> _loads;
     private IReadOnlyList<int>? _loadsShown;
-    private int _loadsApplied;
+    private int _loadsApplied, _copies;
+    private bool _restored;
 
     /// <summary>Paints <paramref name="sprites"/> with the ship's tiles of frame <paramref name="shipFrame"/> (0 = none streamed yet),
     /// the enemies' animated tiles of cycle frame <paramref name="enemyFrame"/> and the script's sprite tile loads so far
@@ -68,6 +75,30 @@ public sealed class SpriteLayer
     /// again from the stage's own tiles).</summary>
     public void Paint(IReadOnlyList<OamEntry>? sprites, int shipFrame, int enemyFrame = 0, IReadOnlyList<int>? tileLoads = null)
     {
+        LoadTiles(shipFrame, enemyFrame, tileLoads);
+        PaintSprites(sprites);
+    }
+
+    /// <summary>Counts every change to the sprite page's tiles (a GPU copy of the page uploads again when it changes).</summary>
+    public int TileVersion { get; private set; }
+
+    /// <summary>The sprite page as a 128x256 picture (16 tiles a row, tile t at column t % 16, row t / 16): r = colour index 0-15.</summary>
+    public void CopyPage(Color[] page)
+    {
+        for (int t = 0; t < 512; t++)
+        {
+            int x0 = t % 16 * 8, y0 = t / 16 * 8;
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 8; x++)
+                    page[(y0 + y) * 128 + x0 + x] = new Color((int)_tiles[t][y * 8 + x], 0, 0, 255);
+        }
+    }
+
+    /// <summary>Brings the page's tiles up to date for <paramref name="shipFrame"/>, <paramref name="enemyFrame"/> and
+    /// <paramref name="tileLoads"/> (see <see cref="Paint"/>), without painting.</summary>
+    public void LoadTiles(int shipFrame, int enemyFrame = 0, IReadOnlyList<int>? tileLoads = null)
+    {
+        int before = _copies;
         tileLoads ??= [];
         if (!ReferenceEquals(tileLoads, _loadsShown) || tileLoads.Count < _loadsApplied)
         {
@@ -75,6 +106,7 @@ public sealed class SpriteLayer
             {
                 for (int t = 0; t < _tiles.Length; t++) Array.Copy(_initial[t], _tiles[t], 64);
                 _shownShipFrame = _shownEnemyFrame = -1;
+                _restored = true;
             }
             _loadsShown = tileLoads;
             _loadsApplied = 0;
@@ -95,6 +127,13 @@ public sealed class SpriteLayer
             _copy(f.Sheet, f.FirstTile + 16, 16, 8);
             _shownShipFrame = shipFrame;
         }
+        if (_copies != before || _restored) TileVersion++;
+        _restored = false;
+    }
+
+    /// <summary>Paints <paramref name="sprites"/> with the page's tiles as they are (<see cref="LoadTiles"/>).</summary>
+    public void PaintSprites(IReadOnlyList<OamEntry>? sprites)
+    {
         Array.Clear(Texels);
         if (sprites == null) return;
         foreach (var s in sprites)

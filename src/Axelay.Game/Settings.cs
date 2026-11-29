@@ -21,6 +21,9 @@ public sealed record Settings
     public bool Vsync { get; init; } = true;
     /// <summary>Top-view stages: the bend smooth at the window's size (true) or one table entry per original line (false).</summary>
     public bool SmoothBend { get; init; } = true;
+    /// <summary>M16 (decision 0008): on screens faster than 60 Hz (or vsync off) the picture blends between the last two logic steps, up
+    /// to one step later; off (the default, chosen by the user 2026-11-29) draws each step exactly as before.</summary>
+    public bool SmoothMotion { get; init; }
     public bool Mute { get; init; }
     /// <summary>Classic (the original, exact) or New (remixed content; decision 0006). Applies at the next new game.</summary>
     public Axelay.Core.Flow.GameMode GameMode { get; init; }

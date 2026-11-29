@@ -19,6 +19,20 @@ public sealed class PaletteBuffer
 
     public IReadOnlyDictionary<int, ushort> Snapshot() => new Dictionary<int, ushort>(_changed);
 
+    /// <summary>The entry of the ship's engine glow (sprite colour 142, <c>Ship.GlowColourIndex</c>).</summary>
+    public const int GlowEntry = 142;
+
+    /// <summary>Counts the writes of a colour into <see cref="GlowEntry"/> (M15 step 1b: a list loaded after the ship's glow write
+    /// covers the glow for that step; <see cref="StageRun"/> compares the count before and after).</summary>
+    public int GlowEntryWrites { get; private set; }
+
+    private void Put(int entry, int colour)
+    {
+        entry &= 0xFF;
+        _changed[entry] = (ushort)colour;
+        if (entry == GlowEntry) GlowEntryWrites++;
+    }
+
     /// <summary>Entries <paramref name="first"/> to <paramref name="first"/> + <paramref name="count"/> - 1 hold the stage's loaded
     /// colours again (the pack's palette).</summary>
     public void Restore(int first, int count)
@@ -69,7 +83,7 @@ public sealed class PaletteBuffer
                 int green = (w1 * g1 + w2 * g2) << 4 & 0xFFFF;          // the green channel times 8, doubled
                 int blue = (w1 * b1 + w2 * b2) << 1 & 0xFFFF;
                 int mixed = ((blue & 0xFF00) | green >> 8) << 2 & 0xFFFF;
-                _changed[entry++ & 0xFF] = (ushort)((mixed & 0xFF00) | (mixed & 0xE0) | red >> 8);
+                Put(entry++, (ushort)((mixed & 0xFF00) | (mixed & 0xE0) | red >> 8));
                 Version++;
                 count = (count - 1) & 0xFFFF;
                 if (count == 0) break;
@@ -81,7 +95,7 @@ public sealed class PaletteBuffer
     /// <summary>A palette list item ($00:8AA1, MVN): <paramref name="colours"/> into consecutive entries from <paramref name="first"/>.</summary>
     public void Load(int first, IReadOnlyList<int> colours)
     {
-        for (int i = 0; i < colours.Count; i++) _changed[first + i & 0xFF] = (ushort)colours[i];
+        for (int i = 0; i < colours.Count; i++) Put(first + i, colours[i]);
         Version++;
     }
 
@@ -94,11 +108,11 @@ public sealed class PaletteBuffer
         {
             int offset = items[at], count = items[at + 1];
             for (int k = 0; k + 1 < count; k += 2)
-                _changed[(offset + k) / 2 & 0xFF] = (ushort)(items[at + 2 + k] | items[at + 3 + k] << 8);
+                Put((offset + k) / 2, (ushort)(items[at + 2 + k] | items[at + 3 + k] << 8));
             if (count % 2 == 1)
             {
                 int entry = (offset + count - 1) / 2 & 0xFF;
-                if (_changed.TryGetValue(entry, out var colour)) _changed[entry] = (ushort)(colour & 0xFF00 | items[at + 1 + count]);
+                if (_changed.TryGetValue(entry, out var colour)) Put(entry, (ushort)(colour & 0xFF00 | items[at + 1 + count]));
             }
         }
         Version++;
@@ -120,7 +134,7 @@ public sealed class PaletteBuffer
         {
             int colour = colours[k];
             if (multiplier < 0x100) colour = Scale(colour, multiplier);
-            _changed[list[at]] = (ushort)colour;
+            Put(list[at], colour);
         }
         Version++;
     }
@@ -128,7 +142,7 @@ public sealed class PaletteBuffer
     /// <summary>One entry written.</summary>
     public void Set(int entry, int colour)
     {
-        _changed[entry & 0xFF] = (ushort)colour;
+        Put(entry, colour);
         Version++;
     }
 

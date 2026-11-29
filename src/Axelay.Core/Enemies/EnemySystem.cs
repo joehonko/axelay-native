@@ -370,6 +370,7 @@ public sealed class EnemySystem
         {
             var r = pool.Slots[s];
             if (r.IsFree || r.Kind < firstType) continue;
+            Sprites?.SetOwner(pool == PoolA ? SpritePool.Bullets : SpritePool.Enemies, s, r.Kind);
             if (handlers.TryGetValue(r.Kind, out var handler) && IsPorted(pool, r.Kind, r.A >> 8))
             {
                 if (handler(s, r) == After.Free) r.Free();

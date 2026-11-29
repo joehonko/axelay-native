@@ -36,7 +36,7 @@ public sealed class SideViewRenderer : IStageRenderer
     private readonly SideScrollFile _scroll;
     private readonly Effect _effect;
     private readonly SpriteBatch _batch;
-    private readonly Texture2D _bg1Map, _bg2Map, _chr, _palette, _bg3Map, _bg3Chr, _font, _mode7Map, _mode7Chr, _white, _spriteTex;
+    private readonly Texture2D _bg1Map, _bg2Map, _chr, _palette, _bg3Map, _bg3Chr, _font, _mode7Map, _mode7Chr, _white;
     private readonly Texture2D _lineScroll, _lineMode7, _lineExtra, _columns;
     private readonly Vector4[] _scrollRows = new Vector4[Lines], _mode7Rows = new Vector4[Lines], _extraRows = new Vector4[Lines];
     private readonly Vector4[] _columnTexels = new Vector4[32];
@@ -47,6 +47,7 @@ public sealed class SideViewRenderer : IStageRenderer
     /// <summary>The mode-7 map row of video memory word $3800, where the band tilemap starts (<see cref="BandTilemap"/>).</summary>
     private const int BandRow = 112;
     private readonly SpriteLayer _sprites;
+    private readonly GpuSpriteLayer _spriteGpu;
     private readonly HudLayer? _hud;
     private readonly Texture2D? _hudTex;
     private readonly Bg3File? _bg3;
@@ -103,8 +104,8 @@ public sealed class SideViewRenderer : IStageRenderer
         _lineExtra = new Texture2D(device, Lines, 1, false, SurfaceFormat.Vector4);
         _columns = new Texture2D(device, 32, 1, false, SurfaceFormat.Vector4);
         _reference = new RenderTarget2D(device, Width, Lines);
-        _sprites = new SpriteLayer(pack, stage, Enumerable.Range(0, 3).Select(s => (int)session.Run.Weapons.Slots[s]).ToList());
-        _spriteTex = new Texture2D(device, Width, Lines);
+        _sprites = new SpriteLayer(pack, stage, SpriteLayer.LoadoutOf(session.Run.Weapons.Slots));
+        _spriteGpu = new GpuSpriteLayer(device, _sprites, Path.Combine(Path.GetDirectoryName(shaderPath) ?? "", "Sprites.mgfxo"));
         if (session.HudLayout != null && pack.Hud() is { } hudFile)
         {
             _hud = new HudLayer(pack, hudFile, session.HudLayout);
@@ -122,7 +123,6 @@ public sealed class SideViewRenderer : IStageRenderer
         p["FontTex"].SetValue(_font);
         p["Mode7MapTex"].SetValue(_mode7Map);
         p["Mode7ChrTex"].SetValue(_mode7Chr);
-        p["SpriteTex"].SetValue(_spriteTex);
         p["LineScrollTex"].SetValue(_lineScroll);
         p["LineMode7Tex"].SetValue(_lineMode7);
         p["LineExtraTex"].SetValue(_lineExtra);
@@ -150,10 +150,12 @@ public sealed class SideViewRenderer : IStageRenderer
 
     /// <summary>Fills the line tables from a frame view (the rules of SideViewScreen: screen line L shows layer line V + 1 + L; a
     /// layer's map x = scroll + scroll.json `mapXOffset` - 512; mode 7 from the boss's split line, 48 or 24, to 199: Mode7View.OnLine).</summary>
-    public void Update(StageFrameView view)
+    public void Update(StageFrameView view, ViewMotion? motion = null)
     {
         var frame = view.Side ?? throw new InvalidOperationException("a side-view picture needs the frame view's Side");
         var mode7 = frame.Mode7;
+        var mo = motion ?? ViewMotion.None;
+        static float At(float[]? table, int i) => table != null && i >= 0 && i < table.Length ? table[i] : 0;
         for (int line = 0; line < Lines; line++)
         {
             if (frame.Six is { } six6)   // stage 6: the registers as they are; BG3's star rows from line 24 (Stage6Stars)
@@ -161,6 +163,10 @@ public sealed class SideViewRenderer : IStageRenderer
                 int starX = six6.Stars is { } rows && line >= Axelay.Core.Stage.Stage6Stars.FirstLine ? rows[(line - Axelay.Core.Stage.Stage6Stars.FirstLine) % rows.Count] : 0;
                 var band6 = frame.Band is { } b6 && line >= b6.FirstLine && line < b6.EndLine ? b6 : (Bg1Band?)null;
                 _scrollRows[line] = new Vector4(band6?.HScroll ?? (six6.Bg1Wave is { } wave ? wave[line == 0 ? 0 : 1 + (line - 1) % 32] & 0x3FF : frame.Bg1HScroll), (band6?.VScroll ?? frame.Bg1VScroll) + 1 + line, starX, six6.Window != null ? 20 : 4);
+                // M16: the blend offsets (0 when not blending)
+                _scrollRows[line].X += band6 != null ? mo.Band.X : six6.Bg1Wave != null ? At(mo.Wave, line == 0 ? 0 : 1 + (line - 1) % 32) : mo.Bg1.X;
+                _scrollRows[line].Y += band6 != null ? mo.Band.Y : mo.Bg1.Y;
+                if (six6.Stars is { } starRows && line >= Axelay.Core.Stage.Stage6Stars.FirstLine) _scrollRows[line].Z += At(mo.Stars, (line - Axelay.Core.Stage.Stage6Stars.FirstLine) % starRows.Count);
                 _extraRows[line] = six6.Window is { } t ? new Vector4(t[4 * line], t[4 * line + 1], t[4 * line + 2], t[4 * line + 3]) : Vector4.Zero;
                 if (six6.Laser is { } laser && line >= laser.FirstLine && line < laser.FirstLine + laser.Lines)
                 {
@@ -184,6 +190,9 @@ public sealed class SideViewRenderer : IStageRenderer
             bool bg1Only = frame.ArenaScreen && line >= SideViewFrame.ArenaFirstLine;   // the arena's main screen $11
             int flags = (mode2 ? 1 : 0) | (mode7Line ? 2 : 0) | (_bg3 != null && !mode2 && !bg1Only ? 4 : 0) | (bg1Only ? 8 : 0);
             _scrollRows[line] = new Vector4(bg1H + _scroll.MapXOffset - 512, bg1V + 1 + line, bg3H, flags);
+            _scrollRows[line].X += band != null ? mo.Band.X : mo.Bg1.X;   // M16: the blend offsets (0 when not blending)
+            _scrollRows[line].Y += band != null ? mo.Band.Y : mo.Bg1.Y;
+            if (frame.Stars != null && line >= _scroll.StarsFirstLine) _scrollRows[line].Z += At(mo.Stars, (line - _scroll.StarsFirstLine) % _scroll.StarLines);
             if (mode7Line)
             {
                 // the map position at screen x 0: M (sx - cx, line + 1 + sy - cy) / 256 + centre, split so the shader's floats
@@ -192,6 +201,12 @@ public sealed class SideViewRenderer : IStageRenderer
                 int dx = mode7.ScrollX - mode7.CentreX, dy = line + 1 + mode7.ScrollY - mode7.CentreY;
                 int u = m.A * dx + m.B * dy, w = m.C * dx + m.D * dy;
                 _mode7Rows[line] = new Vector4((u >> 8) + mode7.CentreX, u & 0xFF, (w >> 8) + mode7.CentreY, w & 0xFF);
+                if (!mo.Mode7.IsZero)
+                {
+                    var (du, dw) = ViewMotion.Mode7Shift(mode7, mo.Mode7, line);   // M16: in 1/256 pixels, onto the parts
+                    _mode7Rows[line].Y += (float)du;
+                    _mode7Rows[line].W += (float)dw;
+                }
             }
             int g = frame.Gradient ? _scroll.Gradient[line] : 0;
             // the boss arena: the colour window's edges instead (flag 16), lit by the fixed colour (Mode7View.Window, Glow)
@@ -203,13 +218,14 @@ public sealed class SideViewRenderer : IStageRenderer
                 continue;
             }
             _extraRows[line] = new Vector4(g & 31, g >> 5 & 31, g >> 10 & 31, bg1H & 7);
+            _extraRows[line].W += band != null ? mo.Band.X : mo.Bg1.X;   // M16: the mode-2 band picks its column offset where BG1 is sampled, fraction included
         }
         TextureUpload.Set(_lineScroll, _scrollRows);
         TextureUpload.Set(_lineMode7, _mode7Rows);
         TextureUpload.Set(_lineExtra, _extraRows);
         if (frame.ColumnOffsets is { } offsets)
         {
-            for (int c = 0; c < 32; c++) _columnTexels[c] = new Vector4((offsets[c] & 0x2000) != 0 ? 1 : 0, offsets[c] & 0x3FF, 0, 0);
+            for (int c = 0; c < 32; c++) _columnTexels[c] = new Vector4((offsets[c] & 0x2000) != 0 ? 1 : 0, (offsets[c] & 0x3FF) + At(mo.Columns, c), 0, 0);
             TextureUpload.Set(_columns, _columnTexels);
         }
         // the mode-7 map texture holds video memory words 0-$3FFF: the boss's map in rows 0-111, the band tilemap ($3800, which BG1
@@ -229,16 +245,16 @@ public sealed class SideViewRenderer : IStageRenderer
         var p = _effect.Parameters;
         if (mode7 != null)
         {
-            p["Mode7AC"].SetValue(new Vector2(mode7.Matrix.A, mode7.Matrix.C));
+            p["Mode7AC"].SetValue(new Vector2(mode7.Matrix.A + mo.Mode7.A, mode7.Matrix.C + mo.Mode7.C));
             p["Dissolved"].SetValue((float)mode7.Dissolved);
         }
         p["White"].SetValue((float)(mode7?.White ?? 0));
         int fixedColour = mode7?.Glow ?? 0;
         p["Glow"].SetValue(new Vector3(fixedColour & 31, fixedColour >> 5 & 31, fixedColour >> 10 & 31));
-        p["Bg2Pos"].SetValue(new Vector2(frame.Bg2HScroll + _scroll.MapXOffset - 512, frame.Bg2VScroll + 1));
+        p["Bg2Pos"].SetValue(new Vector2(frame.Bg2HScroll + _scroll.MapXOffset - 512, frame.Bg2VScroll + 1) + mo.Bg2);
         ApplyTileLoads(view.TileLoads);
-        _sprites.Paint(view.Sprites, view.ShipFrame, view.EnemyTileFrame, view.TileLoads);
-        TextureUpload.Set(_spriteTex, _sprites.Texels);
+        _spriteGpu.Update(view.Sprites, view.ShipFrame, view.EnemyTileFrame, view.TileLoads);
+        _spriteGpu.Offsets = mo.Sprites;
         if (view.Colours != _colours || (view.GlowColour != _glow && view.GlowColour is not null))
         {
             Array.Copy(_loadedColours, _paletteColours, _loadedColours.Length);
@@ -248,7 +264,7 @@ public sealed class SideViewRenderer : IStageRenderer
             _colours = view.Colours;
             _glow = view.GlowColour ?? _glow;
         }
-        if (frame.Six is { } six) UpdateSix(frame, six);
+        if (frame.Six is { } six) UpdateSix(frame, six, mo.Bg2);
         _brightness = view.Brightness / 15f;
         p["Brightness"].SetValue(_brightness);
         _hudShown = _hud != null && view.Hud != null;
@@ -295,6 +311,7 @@ public sealed class SideViewRenderer : IStageRenderer
 
     private void Compose(Rectangle area)
     {
+        _effect.Parameters["SpriteTex"].SetValue(_spriteGpu.Prepare(area.Width, area.Height));
         _batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.PointClamp, effect: _effect);
         _batch.Draw(_white, area, Color.White);
         _batch.End();
@@ -338,10 +355,10 @@ public sealed class SideViewRenderer : IStageRenderer
     private void ShowBg2Map(TileLoadInfo? load) => _effect.Parameters["Bg2Shown"].SetValue(load == null ? 1f : 0f);
 
     // stage 6: the RAM tilemaps into the 64 x 64 map textures (a 32-row map repeated: the wrap at 256 lines), the tile base, the main screen's layers
-    private void UpdateSix(SideViewFrame frame, Stage6View six)
+    private void UpdateSix(SideViewFrame frame, Stage6View six, Vector2 bg2Motion)
     {
         var p = _effect.Parameters;
-        p["Bg2Pos"].SetValue(new Vector2(frame.Bg2HScroll, frame.Bg2VScroll + 1));
+        p["Bg2Pos"].SetValue(new Vector2(frame.Bg2HScroll, frame.Bg2VScroll + 1) + bg2Motion);
         p["ChrBase"].SetValue((float)six.ChrBase);
         p["Subtract"].SetValue(new Vector3(six.Subtract & 31, six.Subtract >> 5 & 31, six.Subtract >> 10 & 31));
         int band = six.Laser?.Colour ?? six.Flash?.Colour ?? 0;
@@ -383,10 +400,11 @@ public sealed class SideViewRenderer : IStageRenderer
 
     public void Dispose()
     {
-        foreach (var t in new Texture[] { _bg1Map, _bg2Map, _chr, _palette, _bg3Map, _bg3Chr, _font, _mode7Map, _mode7Chr, _white, _spriteTex,
+        foreach (var t in new Texture[] { _bg1Map, _bg2Map, _chr, _palette, _bg3Map, _bg3Chr, _font, _mode7Map, _mode7Chr, _white,
                      _lineScroll, _lineMode7, _lineExtra, _columns, _reference })
             t.Dispose();
         _hudTex?.Dispose();
+        _spriteGpu.Dispose();
         _effect.Dispose();
         _batch.Dispose();
     }

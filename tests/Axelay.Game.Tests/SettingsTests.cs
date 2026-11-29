@@ -24,6 +24,7 @@ public class SettingsTests
         Assert.Equal(3, s.WindowScale);
         Assert.True(s.Vsync);
         Assert.True(s.SmoothBend);
+        Assert.False(s.SmoothMotion);   // M16: off by default (the user's choice)
         Assert.False(s.Mute);
         Assert.Equal(1f, s.Volume);
     }
@@ -77,7 +78,7 @@ public class SettingsTests
         var path = TempFile();
         var s = new Settings
         {
-            Fullscreen = true, WindowScale = 5, IntegerScale = true, Vsync = false, SmoothBend = false, Mute = true, Volume = 0.25f,
+            Fullscreen = true, WindowScale = 5, IntegerScale = true, Vsync = false, SmoothBend = false, SmoothMotion = true, Mute = true, Volume = 0.25f,
             KeyMap = new() { ["B"] = "X" }, PadMap = new() { ["B"] = "A" },
         };
         Assert.True(s.Save(path));

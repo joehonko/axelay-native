@@ -24,11 +24,12 @@ public sealed class FloodedViewRenderer : IStageRenderer
     private readonly SideScrollFile _scroll;
     private readonly Effect _effect;
     private readonly SpriteBatch _batch;
-    private readonly Texture2D _bg1Map, _bg2Map, _chr, _palette, _bg3Map, _bg3Chr, _white, _spriteTex, _lineScroll;
+    private readonly Texture2D _bg1Map, _bg2Map, _chr, _palette, _bg3Map, _bg3Chr, _white, _lineScroll;
     private readonly Vector4[] _rows = new Vector4[Lines];
     private readonly Color[] _bg1Texels = new Color[64 * 64], _bg3Texels = new Color[32 * Bg3Rows];
     private readonly Bg3File _bg3;
     private readonly SpriteLayer _sprites;
+    private readonly GpuSpriteLayer _spriteGpu;
     private readonly HudLayer? _hud;
     private readonly Texture2D? _hudTex;
     private readonly RenderTarget2D _reference;
@@ -82,8 +83,8 @@ public sealed class FloodedViewRenderer : IStageRenderer
         _white.SetData([Color.White]);
         _lineScroll = new Texture2D(device, Lines, 1, false, SurfaceFormat.Vector4);
         _reference = new RenderTarget2D(device, Width, Lines);
-        _sprites = new SpriteLayer(pack, stage, Enumerable.Range(0, 3).Select(s => (int)session.Run.Weapons.Slots[s]).ToList());
-        _spriteTex = new Texture2D(device, Width, Lines);
+        _sprites = new SpriteLayer(pack, stage, SpriteLayer.LoadoutOf(session.Run.Weapons.Slots));
+        _spriteGpu = new GpuSpriteLayer(device, _sprites, Path.Combine(Path.GetDirectoryName(shaderPath) ?? "", "Sprites.mgfxo"));
         if (session.HudLayout != null && pack.Hud() is { } hudFile)
         {
             _hud = new HudLayer(pack, hudFile, session.HudLayout);
@@ -98,7 +99,6 @@ public sealed class FloodedViewRenderer : IStageRenderer
         p["PaletteTex"].SetValue(_palette);
         p["Bg3MapTex"].SetValue(_bg3Map);
         p["Bg3ChrTex"].SetValue(_bg3Chr);
-        p["SpriteTex"].SetValue(_spriteTex);
         p["LineScrollTex"].SetValue(_lineScroll);
         p["Bg2MapSize"].SetValue(new Vector2(_bg2Map.Width, _bg2Map.Height));
         p["Bg2Repeat"].SetValue((float)Bg2Repeat);
@@ -111,8 +111,9 @@ public sealed class FloodedViewRenderer : IStageRenderer
 
     /// <summary>Fills the line table and the textures from a frame view: screen line L shows a layer's line V + 1 + L; BG1's tilemap x is its
     /// horizontal scroll (the tilemap is a ring of 512 pixels), BG2's map x = scroll + scroll.json `mapXOffset` - 512 (per line: the ripple).</summary>
-    public void Update(StageFrameView view)
+    public void Update(StageFrameView view, ViewMotion? motion = null)
     {
+        var mo = motion ?? ViewMotion.None;
         var frame = view.Side ?? throw new InvalidOperationException("a side-view picture needs the frame view's Side");
         var water = frame.Water ?? throw new InvalidOperationException("stage 4's picture needs the frame view's Water");
         int Mod(int v, int m) => (v % m + m) % m;
@@ -123,6 +124,11 @@ public sealed class FloodedViewRenderer : IStageRenderer
             bool bg1 = line >= water.Bg1FirstLine && line < water.Bg1EndLine;
             _rows[line] = new Vector4(Mod(bg1H, 512), Mod(frame.Bg1VScroll + 1 + line, 512), Mod(bg2H + _scroll.MapXOffset - 512, Bg2Repeat),
                 (bg1 ? 1 : 0) | (line >= WaterPicture.FirstLine ? 2 : 0));
+            // M16: the blend offsets (0 when not blending)
+            bool rippleLine = water.Ripple != null && line >= water.WaterLine;
+            _rows[line].X += water.Bg1Wave != null ? (mo.Wave is { Length: 2 } w ? w[line & 1] : 0) : mo.Bg1.X;
+            _rows[line].Y += mo.Bg1.Y;
+            _rows[line].Z += rippleLine ? (mo.Ripple is { } r && r.Length == Stage4Water.RippleLines ? r[Mod(line - water.WaterLine, Stage4Water.RippleLines)] : 0) : mo.Bg2.X;
         }
         TextureUpload.Set(_lineScroll, _rows);
         if (water.Bg1Tilemap is { } map && !ReferenceEquals(map, _bg1Shown))
@@ -138,11 +144,11 @@ public sealed class FloodedViewRenderer : IStageRenderer
             _bg3Map.SetData(_bg3Texels);
         }
         var p = _effect.Parameters;
-        p["Bg2V"].SetValue((float)Mod(frame.Bg2VScroll + 1, 512));
-        p["Bg3V"].SetValue((float)Mod(water.Bg1V + 1, 512));
+        p["Bg2V"].SetValue(Mod(frame.Bg2VScroll + 1, 512) + mo.Bg2.Y);
+        p["Bg3V"].SetValue(Mod(water.Bg1V + 1, 512) + mo.Bg3Y);
         ApplyTileLoads(view.TileLoads);
-        _sprites.Paint(view.Sprites, view.ShipFrame, view.EnemyTileFrame, view.TileLoads);
-        TextureUpload.Set(_spriteTex, _sprites.Texels);
+        _spriteGpu.Update(view.Sprites, view.ShipFrame, view.EnemyTileFrame, view.TileLoads);
+        _spriteGpu.Offsets = mo.Sprites;
         if (view.Colours != _colours || (view.GlowColour != _glow && view.GlowColour is not null))
         {
             Array.Copy(_loadedColours, _paletteColours, _loadedColours.Length);
@@ -197,6 +203,7 @@ public sealed class FloodedViewRenderer : IStageRenderer
 
     private void Compose(Rectangle area)
     {
+        _effect.Parameters["SpriteTex"].SetValue(_spriteGpu.Prepare(area.Width, area.Height));
         _batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.PointClamp, effect: _effect);
         _batch.Draw(_white, area, Color.White);
         _batch.End();
@@ -232,9 +239,10 @@ public sealed class FloodedViewRenderer : IStageRenderer
 
     public void Dispose()
     {
-        foreach (var t in new Texture[] { _bg1Map, _bg2Map, _chr, _palette, _bg3Map, _bg3Chr, _white, _spriteTex, _lineScroll, _reference })
+        foreach (var t in new Texture[] { _bg1Map, _bg2Map, _chr, _palette, _bg3Map, _bg3Chr, _white, _lineScroll, _reference })
             t.Dispose();
         _hudTex?.Dispose();
+        _spriteGpu.Dispose();
         _effect.Dispose();
         _batch.Dispose();
     }

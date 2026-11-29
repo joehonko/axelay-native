@@ -8,8 +8,9 @@ namespace Axelay.Game;
 /// the side view (the host picks by the session's stage).</summary>
 public interface IStageRenderer : IDisposable
 {
-    /// <summary>Takes the frame view the next pictures show.</summary>
-    void Update(StageFrameView view);
+    /// <summary>Takes the frame view the next pictures show, moved by <paramref name="motion"/> (M16 step 4: the blend towards the
+    /// step before; null or <see cref="ViewMotion.None"/>: the view as it is).</summary>
+    void Update(StageFrameView view, ViewMotion? motion = null);
 
     /// <summary>Draws into <paramref name="area"/> of the current target (reference: the 256x224 picture scaled up with hard edges).</summary>
     void Draw(Rectangle area, bool reference);

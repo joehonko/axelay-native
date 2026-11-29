@@ -173,6 +173,8 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
             var sound = _session.TakeSoundEvents();
             _audio?.Frame(sound);
             _holdFrames = _session.Flow.StepFrames - 1;
+            _stepFrames = _session.Flow.StepFrames;
+            KeepMotionView();
         }
         _audio?.Update();
         if (_log != null && _log.QuitAfterSeconds > 0 && _clock.Elapsed.TotalSeconds > _log.QuitAfterSeconds) Exit();
@@ -211,7 +213,7 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
                $"weapon {run.Weapons.Slots[run.Ship.Slot] & 0x7F}{(run.Weapons.Slots.IsLost(run.Ship.Slot) ? " (lost)" : "")} " +
                $"BG1 {s.Bg1.Travelled} px ({s.Bg1.Speed / 256.0:0.###}/step) BG2 {s.Bg2.Travelled} px ({s.Bg2.Speed / 256.0:0.###}/step) " +
                $"- {(_reference ? "reference 256x224" : "native")} - {_pacer.StepRate:0.###} steps/s" +
-               $"{(_pacer.Locked ? " (locked to the screen)" : "")}{_toast}{_flash}";
+               $"{(_pacer.Locked ? " (locked to the screen)" : "")}{(Motion ? " - smooth motion" : "")}{_toast}{_flash}";
     }
 
     /// <summary>One update of rebind mode: the next new key (or gamepad button) goes onto the button asked for; Esc cancels (what was
@@ -336,6 +338,9 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
             case MenuItemId.IntegerScale: ToggleIntegerScale(); break;
             case MenuItemId.Vsync: ToggleVsync(); break;
             case MenuItemId.SmoothBend: ToggleBend(); break;
+            case MenuItemId.SmoothMotion:
+                { var next = OptionsMenu.Change(MenuItemId.SmoothMotion, _settings, 1); ChangeSetting(next, $"smooth motion: {(next.SmoothMotion ? "on" : "off")}{(_motionOverride != null ? " (AXELAY_MOTION decides this run)" : "")}"); }
+                break;
             case MenuItemId.DisplayFilter: CycleFilter(step); break;
             case MenuItemId.Mute:
                 ChangeSetting(OptionsMenu.Change(MenuItemId.Mute, _settings, step), _settings.Mute ? "sound on" : "sound muted");
@@ -525,7 +530,7 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
         }
         var view = _session.View();
         _log?.MarkView();
-        _renderer.Update(view);
+        _renderer.Update(view, CurrentMotion());
         _log?.MarkUpload();
         if (_saveShot)
         {
@@ -555,6 +560,37 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
         _log?.MarkCompose();
         base.Draw(gameTime);
         _log?.EndDraw();
+    }
+
+    // ---- M16 step 4 (decision 0008): blending the picture between the last two steps ----
+
+    /// <summary>Blend the picture between the last two steps (high-frame-rate motion, the setting <see cref="Settings.SmoothMotion"/>, F1 menu;
+    /// AXELAY_MOTION=1 or 0 overrides it for this run). Off: exactly the step's picture. Switching takes effect at once (the views are kept
+    /// only while it is on; two steps later it blends).</summary>
+    public bool Motion => _motionOverride ?? _settings.SmoothMotion;
+
+    private readonly bool? _motionOverride = Environment.GetEnvironmentVariable("AXELAY_MOTION") switch { "1" => true, "0" => false, _ => null };
+
+    // the views after the last three steps (the third for shots drawn every other step), newest last, with the step and what marks a cut
+    private readonly List<(StageFrameView View, long Step, (int Stage, FlowMode Mode, bool Side, bool Water) Cut)> _motionViews = [];
+    private int _stepFrames = 1;
+
+    private void KeepMotionView()
+    {
+        if (!Motion || !_session.ShowsStage) { _motionViews.Clear(); return; }
+        var cut = (_session.StageVersion, _session.Flow.Mode, _session.SideView, _session.Run.Water != null);
+        if (_motionViews.Count > 0 && _motionViews[^1].Cut != cut) _motionViews.Clear();   // a new stage or run, another view, another flow mode: snap
+        _motionViews.Add((_session.View(), _session.Steps, cut));
+        if (_motionViews.Count > 3) _motionViews.RemoveAt(0);
+    }
+
+    /// <summary>The offsets for this picture: none when off, frozen, right after a cut, or when the kept views are not the newest step's.</summary>
+    private ViewMotion CurrentMotion()
+    {
+        if (!Motion || _paused || _motionViews.Count < 2 || _motionViews[^1].Step != _session.Steps) return ViewMotion.None;
+        double fraction = FramePacer.Spread(_pacer.TickFraction, _stepFrames - 1 - _holdFrames, _stepFrames);
+        var older = _motionViews.Count >= 3 ? _motionViews[^3].View : (StageFrameView?)null;
+        return ViewMotion.Build(older, _motionViews[^2].View, _motionViews[^1].View, fraction);
     }
 
     private void SaveReference(RenderTarget2D picture)

@@ -17,6 +17,7 @@
     <Exec Command="dotnet mgfxc Shaders/Flooded.fx &quot;$(OutDir)Flooded.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
     <Exec Command="dotnet mgfxc Shaders/Post.fx &quot;$(OutDir)Post.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
     <Exec Command="dotnet mgfxc Shaders/Crt2.fx &quot;$(OutDir)Crt2.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Exec Command="dotnet mgfxc Shaders/Sprites.fx &quot;$(OutDir)Sprites.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>
 
   <ItemGroup>

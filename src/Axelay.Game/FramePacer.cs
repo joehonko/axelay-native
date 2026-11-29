@@ -48,28 +48,61 @@ public sealed class FramePacer
             RefreshesPerStep = perStep;
             (_free, _halfSteps) = (0, 0);
         }
+        int result;
         if (!Locked)
         {
             _free += gap;
-            int steps = (int)(_free * SnesRate);
-            _free -= steps / SnesRate;
-            return steps;
+            result = (int)(_free * SnesRate);
+            _free -= result / SnesRate;
+            TickFraction = Math.Clamp(_free * SnesRate, 0, 1);
         }
-        // Refreshes since the last update, rounded on their own (no carried remainder, which a slightly-off measurement
-        // would turn into a stray 0 or 2): normally 1; a missed refresh owes 2.
-        int refreshes = (int)Math.Floor(gap / RefreshSeconds + 0.5);
-        if (RefreshesPerStep == 1) return refreshes;
-        _halfSteps += refreshes;
-        int n = _halfSteps / 2;
-        _halfSteps -= n * 2;
-        return n;
+        else
+        {
+            // Refreshes since the last update, rounded on their own (no carried remainder, which a slightly-off measurement
+            // would turn into a stray 0 or 2): normally 1; a missed refresh owes 2.
+            int refreshes = (int)Math.Floor(gap / RefreshSeconds + 0.5);
+            if (RefreshesPerStep == 1) result = refreshes;
+            else
+            {
+                _halfSteps += refreshes;
+                result = _halfSteps / 2;
+                _halfSteps -= result * 2;
+            }
+            // projected to the refresh this update's picture is shown on: at 60 Hz that refresh ends the step (1); at 120 Hz the
+            // refresh a step runs on is half way to the next (0.5), the one after it ends it (1)
+            TickFraction = RefreshesPerStep == 2 && _halfSteps == 0 ? 0.5 : 1;
+        }
+        if (result > 0) _settled = false;
+        if (_settled) TickFraction = 1;
+        return result;
     }
 
-    /// <summary>Forget the timing (after a pause or when the window comes back): the next update starts afresh.</summary>
+    /// <summary>
+    /// How far the picture of this update is between the step before the newest and the newest, 0-1 (M16 step 4, decision 0008):
+    /// the drawing blends (previous + (newest - previous) x fraction). Locked at 60 Hz always 1 (the picture is the console's);
+    /// locked at 120 Hz 0.5 on the refresh a step runs, 1 on the next. Free (other refresh rates, vsync off): the time since the
+    /// newest step was due, in steps, so the pictures are spread evenly in time (not projected a refresh ahead: a projection
+    /// reaches past the newest step whenever the next one is due before the refresh, and clamping it there makes the motion
+    /// uneven; the cost is up to one refresh more delay, milestone-16.md "Step 4 results"). 1 after <see cref="Reset"/> until a
+    /// step runs. Long steps: <see cref="Spread"/>.
+    /// </summary>
+    public double TickFraction { get; private set; } = 1;
+
+    /// <summary>The fraction for a step that lasts <paramref name="stepFrames"/> ticks (the original's long steps,
+    /// <c>GameFlow.StepFrames</c>), <paramref name="ticksSinceStep"/> ticks after it ran: spread evenly over its ticks.</summary>
+    public static double Spread(double tickFraction, int ticksSinceStep, int stepFrames) =>
+        stepFrames <= 1 ? tickFraction : Math.Clamp((ticksSinceStep + tickFraction) / stepFrames, 0, 1);
+
+    private bool _settled = true;
+
+    /// <summary>Forget the timing (after a pause or when the window comes back): the next update starts afresh; the fraction is
+    /// 1 until the next step runs.</summary>
     public void Reset()
     {
         _last = double.NaN;
         (_free, _halfSteps) = (0, 0);
+        _settled = true;
+        TickFraction = 1;
     }
 
     /// <summary>1 or 2 when a refresh interval is within the tolerance of 60 Hz or 120 Hz, else 0.</summary>

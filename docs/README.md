@@ -42,6 +42,7 @@ If two documents disagree, the higher one wins:
 | `decisions/0004-audio-route.md` | Audio route | **Accepted** 2026-11-19 (M7 plan); proposed 2026-10-11 (Spike E): emulate the sound chip at run time from sound-set images extracted into the pack; decide at M7 |
 | `decisions/0005-recompiler-evaluation.md` | Spike F outcome: SNESRecomp not pursued | Accepted 2026-10-10 |
 | `decisions/0007-publication.md` | Code-only public repository, pack built from the player's ROM, licences, boot ROM, trademark note | **Accepted** 2026-11-22 (M10) |
+| `decisions/0008-high-frame-rate-motion.md` | Drawing blends positions between logic steps on fast screens; an option, off = the old picture; no restart | **Accepted** 2026-11-28 (M16) |
 | `recomp-evaluation.md` | Spike F evidence table: SNESRecomp read from its sources, tests, outcome | Complete 2026-10-10 |
 | `porting-kit/` | Process, lessons, tools, SNES questions, templates | Reference; see its README |
 

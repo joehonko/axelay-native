@@ -30,8 +30,12 @@ public sealed class StageRenderer : IStageRenderer
     private bool _bg1VramBound;
     private readonly Texture2D _lineBg2H;
     private readonly Color[] _bg2H = new Color[Lines];
-    private readonly Texture2D _bg1Map, _bg2Map, _chr, _palette, _lineMapY, _lineMisc, _lineBackdrop, _lineFixed, _white, _spriteTex;
+    private readonly Texture2D _lineMotion;   // M16: per line the blend offsets of BG1 (x, y) and BG2 (x, y), original pixels
+    private readonly Vector4[] _motionRows = new Vector4[Lines];
+    private bool _motionShown;
+    private readonly Texture2D _bg1Map, _bg2Map, _chr, _palette, _lineMapY, _lineMisc, _lineBackdrop, _lineFixed, _white;
     private readonly SpriteLayer _sprites;
+    private readonly GpuSpriteLayer _spriteGpu;
     private readonly HudLayer? _hud;
     private readonly Texture2D? _hudTex;
     private bool _hudShown;
@@ -90,12 +94,14 @@ public sealed class StageRenderer : IStageRenderer
         _lineMapY = new Texture2D(device, Lines, 1);
         _lineMisc = new Texture2D(device, Lines, 1);
         _lineBg2H = new Texture2D(device, Lines, 1);
+        _lineMotion = new Texture2D(device, Lines, 1, false, SurfaceFormat.Vector4);
+        _lineMotion.SetData(_motionRows);
         Array.Fill(_bg2H, new Color(0, 0, 0, 255));
         _lineBg2H.SetData(_bg2H);
         _white = Texture1([Color.White]);
         _reference = new RenderTarget2D(device, Width, Lines);
-        _sprites = new SpriteLayer(pack, stage, Enumerable.Range(0, 3).Select(s => (int)session.Run.Weapons.Slots[s]).ToList());
-        _spriteTex = new Texture2D(device, Width, Lines);
+        _sprites = new SpriteLayer(pack, stage, SpriteLayer.LoadoutOf(session.Run.Weapons.Slots));
+        _spriteGpu = new GpuSpriteLayer(device, _sprites, Path.Combine(Path.GetDirectoryName(shaderPath) ?? "", "Sprites.mgfxo"));
         if (session.HudLayout != null && pack.Hud() is { } hudFile)
         {
             _hud = new HudLayer(pack, hudFile, session.HudLayout);
@@ -110,9 +116,9 @@ public sealed class StageRenderer : IStageRenderer
         p["LineMapYTex"].SetValue(_lineMapY);
         p["LineMiscTex"].SetValue(_lineMisc);
         p["LineBg2HTex"].SetValue(_lineBg2H);
+        p["LineMotionTex"].SetValue(_lineMotion);
         p["LineBackdropTex"].SetValue(_lineBackdrop);
         p["LineFixedTex"].SetValue(_lineFixed);
-        p["SpriteTex"].SetValue(_spriteTex);
         // above scanline 33 (picture row 32) the main screen holds only BG3 and the backdrop: the interrupt at line 32 switches
         // BG1 and the sprites on ($212C = $15), the one at line 36 adds BG2 ($17) (docs/ship-findings.md section 8)
         _spriteFirstRow = data.Bg2HiddenFirstLine - 1;
@@ -130,9 +136,10 @@ public sealed class StageRenderer : IStageRenderer
     /// made by the interrupt (BG2 hidden, the BG1 ground scroll) count real scanlines. BG2's entry 32 shows the row 512 px
     /// further back (a stale tilemap row on the console).
     /// </summary>
-    public void Update(StageFrameView view)
+    public void Update(StageFrameView view, ViewMotion? motion = null)
     {
         var d = _session.ScrollData!;
+        ApplyMotion(view, d, motion ?? ViewMotion.None);
         int Row(int layer, ushort tablePosition, int entry)
         {
             // table entry r is written in the gap after scanline r and shown on scanline r + 1, whose own number is added
@@ -202,7 +209,8 @@ public sealed class StageRenderer : IStageRenderer
         else if (_fixedBoss) { TextureUpload.Set(_lineFixed, _fixedBase); _fixedBoss = false; }
         ApplyTileLoads(view.TileLoads);
         ApplyClears(view.Bg1Cleared, view.Bg1Written, view.Bg1WrittenVersion);
-        _sprites.Paint(view.Sprites, view.ShipFrame, view.EnemyTileFrame, view.TileLoads);
+        _spriteGpu.Update(view.Sprites, view.ShipFrame, view.EnemyTileFrame, view.TileLoads);
+        _spriteGpu.Offsets = (motion ?? ViewMotion.None).Sprites;
         if (view.Colours != _colours || (view.GlowColour != _glow && view.GlowColour is not null))
         {
             // the pack's palette with the entries the logic changed (the mid-boss's blends) and the ship's engine glow
@@ -213,7 +221,6 @@ public sealed class StageRenderer : IStageRenderer
             _colours = view.Colours;
             _glow = view.GlowColour ?? _glow;
         }
-        TextureUpload.Set(_spriteTex, _sprites.Texels);
         for (int row = 0; row < Lines; row++) { int w = view.Bg2HLines is { } wave ? wave[row] : 0; _bg2H[row] = new Color(w & 0xFF, w >> 8, 0, 255); }
         TextureUpload.Set(_lineBg2H, _bg2H);
         _effect.Parameters["Bg2HScroll"].SetValue(view.Bg2HLines != null ? 0f : (float)view.Bg2HScroll);
@@ -244,6 +251,24 @@ public sealed class StageRenderer : IStageRenderer
             _hud!.Paint(view.Hud!, _paletteColours);
             TextureUpload.Set(_hudTex!, _hud.Texels);
         }
+    }
+
+    /// <summary>M16 step 4: the blend offsets per picture row (<see cref="ViewMotion"/>), BG1 x by the ground line as the scrolls
+    /// (the stage 3 boss's wave by its 32 entries), the per-line tables row by row; uploaded only while not all zero.</summary>
+    private void ApplyMotion(StageFrameView view, ScrollFile d, ViewMotion motion)
+    {
+        bool zero = motion.IsZero;
+        if (zero && !_motionShown) return;
+        for (int row = 0; row < Lines; row++)
+        {
+            if (zero) { _motionRows[row] = Vector4.Zero; continue; }
+            float x1 = view.Boss3?.Wave != null ? motion.Wave?[row % 32] ?? 0 : Scanline(row) < d.Bg1GroundHScrollLine ? motion.Bg1TopX : motion.Bg1.X;
+            float y1 = motion.Bg1VLines is { } v1 && row < v1.Length ? v1[row] : motion.Bg1.Y;
+            float x2 = motion.Bg2HLines is { } h2 && row < h2.Length ? h2[row] : motion.Bg2.X;
+            _motionRows[row] = new Vector4(x1, y1, x2, motion.Bg2.Y);
+        }
+        TextureUpload.Set(_lineMotion, _motionRows);
+        _motionShown = !zero;
     }
 
     // while the boss shows, BG1 is read from its own 64x64 tilemap (the console's four screens)
@@ -314,6 +339,7 @@ public sealed class StageRenderer : IStageRenderer
 
     private void Compose(Rectangle area, bool smooth)
     {
+        _effect.Parameters["SpriteTex"].SetValue(_spriteGpu.Prepare(area.Width, area.Height));
         _effect.Parameters["Smooth"].SetValue(smooth ? 1f : 0f);
         _batch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.PointClamp, effect: _effect);
         _batch.Draw(_white, area, Color.White);
@@ -447,9 +473,10 @@ public sealed class StageRenderer : IStageRenderer
 
     public void Dispose()
     {
-        foreach (var t in new Texture[] { _bg1Vram, _bg1Map, _bg2Map, _chr, _palette, _lineMapY, _lineMisc, _lineBg2H, _lineBackdrop, _lineFixed, _white, _spriteTex, _reference })
+        foreach (var t in new Texture[] { _bg1Vram, _bg1Map, _bg2Map, _chr, _palette, _lineMapY, _lineMisc, _lineBg2H, _lineMotion, _lineBackdrop, _lineFixed, _white, _reference })
             t.Dispose();
         _hudTex?.Dispose();
+        _spriteGpu.Dispose();
         _effect.Dispose();
         _batch.Dispose();
     }

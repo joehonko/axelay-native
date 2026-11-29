@@ -464,6 +464,7 @@ public sealed class Stage3Types
     private void PlacePart(ObjectRecord parent, ushort address)
     {
         var p = _e.PoolB.Slots[(address - _e.PoolB.AddressOf(0)) / 24];
+        using var owner = Sprites?.Borrow(SpritePool.Enemies, (address - _e.PoolB.AddressOf(0)) / 24, p.Kind);
         p.X = parent.X;
         p.Y = parent.Y;
         parent.Vx = (ushort)(parent.Vx + 0x55);

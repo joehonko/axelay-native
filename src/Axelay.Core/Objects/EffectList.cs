@@ -21,14 +21,16 @@ public sealed class EffectList(MotionTables tables, Rng rng)
     /// <summary>$00:C876: every live particle counts down, moves (one leaving the screen sideways ends) and is drawn.</summary>
     public void Step(SpriteList? sprites)
     {
-        foreach (var p in Slots)
+        for (int i = 0; i < Count; i++)
         {
+            var p = Slots[i];
             if (p.Timer == 0) continue;
             p.Timer--;
             ushort x = (ushort)(p.X + p.Vx);
             if (((x ^ p.X) & 0x8000) != 0 && (x < 0x100 || x >= 0xFF00)) { p.Timer = 0; continue; }   // wrapped past an edge
             p.X = x;
             p.Y = (ushort)(p.Y + p.Vy);
+            sprites?.SetOwner(SpritePool.Particles, i, 0);
             sprites?.DrawSpark(p.X >> 8, p.Y >> 8, SparkWord);
         }
     }

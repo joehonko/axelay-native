@@ -41,6 +41,8 @@ texture LineBackdropTex; sampler2D LineBackdrop : register(s6) = sampler_state {
 texture LineFixedTex; sampler2D LineFixed : register(s7) = sampler_state { Texture = <LineFixedTex>; MinFilter = Point; MagFilter = Point; MipFilter = Point; AddressU = Clamp; AddressV = Clamp; };
 texture SpriteTex; sampler2D Sprites : register(s8) = sampler_state { Texture = <SpriteTex>; MinFilter = Point; MagFilter = Point; MipFilter = Point; AddressU = Clamp; AddressV = Clamp; };
 texture LineBg2HTex; sampler2D LineBg2H : register(s10) = sampler_state { Texture = <LineBg2HTex>; MinFilter = Point; MagFilter = Point; MipFilter = Point; AddressU = Clamp; AddressV = Clamp; };
+// M16: the blend offsets per line (ViewMotion), original pixels: BG1 x, y, BG2 x, y (all 0 when not blending: the picture is exactly the step's)
+texture LineMotionTex; sampler2D LineMotion : register(s11) = sampler_state { Texture = <LineMotionTex>; MinFilter = Point; MagFilter = Point; MipFilter = Point; AddressU = Clamp; AddressV = Clamp; };
 
 float4 LineAt(sampler2D s, float row)
 {
@@ -111,7 +113,8 @@ float4 MainPS(float4 position : SV_POSITION, float4 color : COLOR0, float2 uv : 
     bool bg1On = misc.r > 0.5, bg2On = misc.g > 0.5;
     float h1 = Word(misc.ba);
 
-    float2 pos1 = float2(p.x + h1, y1);
+    float4 motion = LineAt(LineMotion, row);
+    float2 pos1 = float2(p.x + h1 + motion.x, y1 + motion.y);
     if (MosaicSize > 1.5)
     {
         // the block's top-left pixel, with its line's scroll
@@ -126,11 +129,11 @@ float4 MainPS(float4 position : SV_POSITION, float4 color : COLOR0, float2 uv : 
     if (Bg1Sub > 0.5 && subRow) { if (c1.a > 0.1) sub = c1.rgb; c1 = float4(0, 0, 0, 0); }
     float hWave = SignedWord(LineAt(LineBg2H, row).rg);
     if (Smooth > 0.5) { float t = p.y - 0.5; float l0 = floor(t); hWave = lerp(SignedWord(LineAt(LineBg2H, l0).rg), SignedWord(LineAt(LineBg2H, l0 + 1).rg), t - l0); }
-    float4 c2 = bg2On ? LayerPixel(Bg2Map, Bg2MapSize, float2(p.x + Bg2HScroll + hWave, y2)) : float4(0, 0, 0, 0);
+    float4 c2 = bg2On ? LayerPixel(Bg2Map, Bg2MapSize, float2(p.x + Bg2HScroll + hWave + motion.z, y2 + motion.w)) : float4(0, 0, 0, 0);
     if (Bg2Sub > 0.5 && subRow) { if (c2.a > 0.1) sub = c2.rgb; c2 = float4(0, 0, 0, 0); }
 
-    // sprites: one texel per original pixel (pixel art at any size): r = CGRAM index, g = priority x 85, a = opaque
-    float4 s = tex2D(Sprites, (floor(p) + 0.5) / float2(256.0, 224.0));
+    // sprites: one texel per picture pixel (GpuSpriteLayer; whole original pixels until sprites get offsets): r = CGRAM index, g = priority x 85, a = opaque
+    float4 s = tex2D(Sprites, uv);   // the sprite layer is drawn at the picture's size (GpuSpriteLayer, M16 step 3)
     bool sOn = s.a > 0.5 && row >= SpriteFirstRow;
     float sPri = round(s.g * 255.0 / 85.0);
     float3 sCol = tex2D(Palette, float2((round(s.r * 255.0) + 0.5) / 256.0, 0.5)).rgb;

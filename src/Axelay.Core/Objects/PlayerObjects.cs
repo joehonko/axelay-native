@@ -147,6 +147,7 @@ public sealed partial class PlayerObjects
             var r = Slots[s];
             if (r.IsFree) continue;
             if (Ground != null && GroundTable != null && r.Mode != 0) CheckGround(r);
+            Sprites?.SetOwner(SpritePool.PlayerObjects, s, r.Kind);
             Run(s, r);
         }
     }

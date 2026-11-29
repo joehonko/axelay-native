@@ -113,3 +113,7 @@ Plain-language definitions, added as terms come up. Sections: SNES hardware, too
 - **Audio filter / output stage (M9):** a host-side pass over the sound chip's output before it is played (`OutputStage`): off, clear (brighter treble with a soft limiter) or wide (clear plus stereo width and a small room); the chip and the game's sound requests are not touched.
 - **Options menu (M9):** the F1 menu in the window, in sections (Display, Sound, Game, Controls) with a description of the chosen item (`OptionsMenu`).
 - **`--dev` (M9):** the developer switch: only with it do P (freeze), N (one step), F5 (restart), F2 (reference picture) and F12 (save it) work; without it Enter is only the game's Start.
+- **Smooth motion (M16):** the option (F1, `settings.json` `SmoothMotion`, off by default; `AXELAY_MOTION=1|0` for one run) that draws a moment between the last two logic steps on screens faster than 60 Hz (decision 0008).
+- **Fraction (M16):** how far the shown picture is from the previous step to the newest, 0-1 (`FramePacer.TickFraction`, `Spread` for long steps); 1 means exactly the newest step.
+- **Sprite owner (M16):** the object a sprite entry belongs to (pool, slot, kind, piece; `SpriteOwner`), kept beside the sprite buffer so blending can match sprites between steps.
+- **View motion (M16):** the offsets (previous - newest) x (1 - fraction) that the renderers add to the newest view (`ViewMotion`); all zero at fraction 1 or with the option off.

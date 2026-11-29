@@ -2829,13 +2829,15 @@ public sealed partial class Stage6Types
             }
         }
         _e.Sprites?.DrawFlatAll(0xCAB7 + ((r.B + 8 & 0xF0) >> 2), r.X, r.Y >> 8);
-        PlaceArm(r, SlotAt(r.D), r.B + 0x40, r.B + r.C);
-        PlaceArm(r, SlotAt(r.E), r.B - 0x40, r.B - r.C);
+        PlaceArm(r, r.D, r.B + 0x40, r.B + r.C);
+        PlaceArm(r, r.E, r.B - 0x40, r.B - r.C);
         return After.Keep;
     }
 
-    private void PlaceArm(ObjectRecord body, ObjectRecord arm, int side, int angle)
+    private void PlaceArm(ObjectRecord body, ushort address, int side, int angle)
     {
+        var arm = SlotAt(address);
+        using var owner = _e.Sprites?.Borrow(SpritePool.Enemies, (address - _e.PoolB.AddressOf(0)) / 24, arm.Kind);
         var (sx, sy) = _e.Tables.VelocityE329(side & 0xFF);
         arm.X = (ushort)(((short)sx >> 1) + body.X);
         arm.Y = (ushort)(((short)sy >> 1) + body.Y);

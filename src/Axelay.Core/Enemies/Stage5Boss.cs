@@ -427,6 +427,7 @@ public sealed class Stage5Boss
         for (int k = LeftArm; k <= RightArm; k++)
         {
             var a = _e.PoolB.Slots[k];
+            using var owner = _e.Sprites?.Borrow(SpritePool.Enemies, k, a.Kind);
             bool left = k == LeftArm;
             switch (a.A)
             {

@@ -157,11 +157,11 @@ public partial class FlowReplayTests
         Assert.True(steps > 500, $"only {steps} steps");
     }
 
-    /// <summary>Steps of the first demo's play that replay exactly (the ship's X, Y and lives, the clock and the random state). At play step
-    /// 609 (frame 8,580) the original draws three random numbers the port does not and has one more enemy $4C on the screen afterwards
-    /// (the RAM dump at 9,000): Hypothesis, not found yet (the rank's and the script's inputs are the same). The ship's X and Y stay equal
-    /// for about 3,000 steps.</summary>
-    public const int ExactDemoSteps = 600;
+    /// <summary>Steps of the first demo's play that replay exactly (the ship's X, Y and lives, the clock and the random state): all of them,
+    /// to the ship's loss that ends the demo. Until M15 step 1a this stopped at 600: the M9 step 2 run saw the port miss a kind-2 explosion
+    /// at play step 609 (frame 8,580); with the later fixes the port's object pools equal the original's work RAM there
+    /// (captures/demo1-20261128 dumps at 8,570-8,582) and the whole demo replays.</summary>
+    public const int ExactDemoSteps = 3531;
 
     /// <summary>poweron: the title from its set-up through the fly-in and 1,024 idle steps, the demo set-up (stage 1), the weapon select's
     /// last sub-states, the stage set-up, the fly-in and the demo's first <see cref="ExactDemoSteps"/> play steps.</summary>

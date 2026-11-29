@@ -65,6 +65,10 @@ public readonly record struct StageFrameView(
     (int Shift, int Start, int Length)? Bg2Strip = null,
     IReadOnlyList<ushort>? Bg1VLines = null)
 {
+    /// <summary>The object each of <see cref="Sprites"/> belongs to, one per entry (<see cref="StageRun.ShownSpriteOwners"/>; null: not
+    /// known). Not drawn: the host matches sprites between steps by it to blend their motion (M16 step 4, decision 0008).</summary>
+    public IReadOnlyList<SpriteOwner>? SpriteOwners { get; init; }
+
     public static StageFrameView From(StageScroll scroll, int bg1HScrollTop, int bg1HScrollGround, int bg2HScroll,
         IReadOnlyList<OamEntry>? sprites = null, int shipFrame = 0, int? glowColour = null, int enemyTileFrame = 0,
         IReadOnlyList<int>? tileLoads = null, IReadOnlyDictionary<(int Column, int TileRow), ushort>? bg1Cleared = null,
@@ -97,5 +101,6 @@ public readonly record struct StageFrameView(
             Bg1BottomRow = run.Types5 != null && run.Enemies.SectionMode == Axelay.Core.Enemies.Stage5Boss.Type ? run.ShownQuarter : -1,
             Bg2Strip = run.Types5 != null && run.Enemies.SectionMode == Axelay.Core.Enemies.Stage5Boss.Type ? run.Types5.Boss.Bg2Strip : null,
             Bg1VLines = run.Types5 != null && run.Enemies.SectionMode == Axelay.Core.Enemies.Stage5Boss.Type ? run.Types5.Boss.Bg1VLines : null,
+            SpriteOwners = ReferenceEquals(sprites, run.ShownSprites) ? run.ShownSpriteOwners : null,
         };
 }

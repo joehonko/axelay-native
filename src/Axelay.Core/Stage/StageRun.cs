@@ -92,6 +92,10 @@ public sealed class StageRun
     /// the 512 bytes the interrupt copies).</summary>
     public IReadOnlyList<OamEntry> ShownSprites { get; private set; } = [];
 
+    /// <summary>The object each of <see cref="ShownSprites"/> belongs to, one per entry in the same order (<see cref="SpriteOwner"/>; M16:
+    /// the drawing matches sprites between steps by owner). Not part of the original's state.</summary>
+    public IReadOnlyList<SpriteOwner> ShownSpriteOwners { get; private set; } = [];
+
     /// <summary>The ship frame number whose tiles are in sprite tiles 0-7 and 16-23 with <see cref="ShownSprites"/> ($02:8001:
     /// streamed in the interrupt before a step, with the sprite copy, from the previous step's frame number when the clock is
     /// even and the game is not paused; frame 1 only refreshes tiles 8-15 and 24-31). 0 = none yet.</summary>
@@ -107,6 +111,13 @@ public sealed class StageRun
     /// before the first write (the pack's colour).</summary>
     public ushort? ShownGlowColour { get; private set; }
 
+    // the palette's glow-entry write count right after the ship's last step ($00:BB19 writes the glow every step)
+    private int _glowMark;
+
+    /// <summary>True when a colour list wrote entry 142 after the ship's glow in the last step (stage 4's list 07, stage 6's lists at
+    /// a section change): the original's buffer holds the list's colour then, until the ship's next write (M15 step 1b).</summary>
+    public bool GlowCovered => Enemies.Palette.GlowEntryWrites != _glowMark && Enemies.Palette.Changed.ContainsKey(PaletteBuffer.GlowEntry);
+
     /// <summary>The palette entries the stage logic changed (<see cref="PaletteBuffer"/>) as the picture shown with
     /// <see cref="ShownSprites"/> has them.</summary>
     public IReadOnlyDictionary<int, ushort> ShownColours { get; private set; } = new Dictionary<int, ushort>();
@@ -115,6 +126,7 @@ public sealed class StageRun
     private int _bandLoads;
 
     private IReadOnlyList<OamEntry> _drawn = [];
+    private IReadOnlyList<SpriteOwner> _drawnOwners = [];
     private const int HardwareSprites = 128;
     private int _spawns;
 
@@ -645,7 +657,8 @@ public sealed class StageRun
         ShownBg1Position = Scroll.Bg1.Position;
         ShownQuarter = Types5 != null && Enemies.SectionMode == Stage5Boss.Type && Types5.Boss.Sunk ? (ushort)0 : HScroll.Quarter;   // $00:960D: $0604 = 0 while the body's state is 4: BG1 off
         ShownSprites = _drawn;
-        ShownGlowColour = Ship.GlowWritten ? Ship.GlowColour : null;
+        ShownSpriteOwners = _drawnOwners;
+        ShownGlowColour = !Ship.GlowWritten ? null : GlowCovered ? Enemies.Palette.Changed[PaletteBuffer.GlowEntry] : Ship.GlowColour;
         if (Enemies.Palette.Version != _shownPaletteVersion)
         {
             ShownColours = Enemies.Palette.Snapshot();
@@ -750,8 +763,10 @@ public sealed class StageRun
             TakeSounds();                                                         // (M7) the bullets' sounds come first
             Ship.StageIndex = StageIndex;
             Ship.Step(Input.Word, Weapons.Slots, Objects, Rng);                   // $00:BB1A
+            _glowMark = Enemies.Palette.GlowEntryWrites;
             TakeList(Ship.Sounds);
             if (Ship.Spawns != _spawns) { _spawns = Ship.Spawns; Rank.Timer = Rank.GracePeriod; }   // $00:BA1B
+            Sprites.SetOwner(SpritePool.Ship, 0, 0);
             if (Ship.Visible && SideView)
             {
                 Sprites.DrawFlatAll(Ship.Definition, Ship.X, Ship.Y >> 8);       // $02:B143
@@ -817,6 +832,7 @@ public sealed class StageRun
             Enemies.Rank = Rank.Value;
             _drawn = Sprites.Resolve();
             if (_drawn.Count > HardwareSprites) _drawn = _drawn.Take(HardwareSprites).ToArray();
+            _drawnOwners = Sprites.Owners.Take(HardwareSprites).ToArray();
             LoadGround();
             Picture?.EndOfStep(Enemies.BandTable);                               // the NMI copies the band table queued by $03:C758
             TakeSounds();

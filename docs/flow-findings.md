@@ -284,8 +284,9 @@ the title from its set-up through the fly-in and 1,024 idle steps into the first
 steps of its play (ship X/Y, lives, `$56`), the demo's end back to the logo, and both set-up runs (`setup2`: the menu, every kind of set-up
 input, the title again and a new game with the changed buttons into the weapon select). Pictures (`--shot-flow`): title 100 % at 6,760,
 6,900, 7,100, 7,650, set-up 100 % at 1,500 and 2,500 (`setup2` dumps), best of the screenshot's 1-3 step lag.
-- **Hypothesis (open):** the first demo parts from the original at play step 609 (frame 8,580): the original draws three random numbers the port
-  does not, and the RAM dump at 9,000 has one more enemy `$4C` than the port (the others equal); the ship's X and Y stay equal to about step
+- **Closed in M15 step 1a (Verified):** the whole first demo now replays (3,531 play steps; `rom-notes.md` "Milestone 15 step 1 results").
+  What was seen before: the first demo parted from the original at play step 609 (frame 8,580): the original drew three random numbers the port
+  did not, and the RAM dump at 9,000 has one more enemy `$4C` than the port (the others equal); the ship's X and Y stay equal to about step
   3,000. Not explained by the rank's inputs, the script's skip word, the buttons or the auto-fire counter (all equal). The demos of stages 2-6
   fire weapons whose shot routines are not ported (ids 5, 6, 9, 10, 11: shot types 6 in the side view, 7, 9, 10, 15, 16); the port skips those
   demos for now (`GameFlow` `Playable`), and `TitleRunsIntoTheSecondDemo` skips until weapon 6 is ported. Stage 6's demo is not in the

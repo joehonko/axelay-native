@@ -13,7 +13,7 @@ public class OptionsMenuTests
     {
         Assert.Equal(["Display", "Sound", "Game", "Controls", ""], OptionsMenu.Sections.Select(s => s.Heading));
         Assert.Equal(
-            [MenuItemId.Fullscreen, MenuItemId.WindowScale, MenuItemId.IntegerScale, MenuItemId.Vsync, MenuItemId.SmoothBend, MenuItemId.DisplayFilter,
+            [MenuItemId.Fullscreen, MenuItemId.WindowScale, MenuItemId.IntegerScale, MenuItemId.Vsync, MenuItemId.SmoothBend, MenuItemId.SmoothMotion, MenuItemId.DisplayFilter,
              MenuItemId.Mute, MenuItemId.Volume, MenuItemId.AudioFilter,
              MenuItemId.GameMode,
              MenuItemId.RebindControls, MenuItemId.ResetControls,
@@ -99,6 +99,7 @@ public class OptionsMenuTests
         Assert.True(OptionsMenu.Change(MenuItemId.IntegerScale, s, 1).IntegerScale);
         Assert.False(OptionsMenu.Change(MenuItemId.Vsync, s, 1).Vsync);
         Assert.False(OptionsMenu.Change(MenuItemId.SmoothBend, s, 1).SmoothBend);
+        Assert.True(OptionsMenu.Change(MenuItemId.SmoothMotion, s, 1).SmoothMotion);
         Assert.Equal(DisplayFilter.SharpBilinear, OptionsMenu.Change(MenuItemId.DisplayFilter, s, 1).Filter);
         Assert.Equal(DisplayFilter.CrtHeavy, OptionsMenu.Change(MenuItemId.DisplayFilter, s, -1).Filter);
         Assert.True(OptionsMenu.Change(MenuItemId.Mute, s, 1).Mute);

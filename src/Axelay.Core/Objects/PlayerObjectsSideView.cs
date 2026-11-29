@@ -29,6 +29,7 @@ public sealed partial class PlayerObjects
             if (r.IsFree) continue;
             int height = (r.Y >> 8) + camera + (s == 0 ? 1 : 0);
             if (height is < RippleFrom or >= RippleTo) continue;
+            Sprites?.SetOwner(SpritePool.Ripples, s, r.Kind);
             int frame = _rng.Next() & 0x0C;
             Sprites?.DrawAtFlat(RippleFrames + frame, (ushort)(r.X - 0x401), y);
         }
@@ -45,6 +46,7 @@ public sealed partial class PlayerObjects
             if (r.IsFree) continue;
             if (Hull != null) { if (r.Mode != 0 && r.X < 0x8000 && Hull.FlagAt(r.X >> 8, r.Y >> 8) is { Flag: not 0 } h) r.Hit = (byte)(h.Layer == 1 ? 0xFF : 0xFE); }   // $02:9971: the hulls (BG1 $FF, BG2 $FE)
             else if (!GroundOff && Ground != null && GroundTable != null && r.Mode != 0) CheckGroundSide(r);
+            Sprites?.SetOwner(SpritePool.PlayerObjects, s, r.Kind);
             RunSide(s, r);
         }
     }

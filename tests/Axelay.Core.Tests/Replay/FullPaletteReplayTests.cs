@@ -69,17 +69,16 @@ public class FullPaletteReplayTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.True(steps > 13500, $"{steps} steps, {asserted} compared");
     }
 
-    /// <summary>The same over all of stage 6 (M9 step 4c: the machine $24's hit flash and core pulse among the rest). Known and left
-    /// open: on 4 single steps (frames 104,307, 105,046, 122,299, 131,556) the capture has the pack's colour $3A62 in entry 142 where
-    /// the port has the engine glow (Hypothesis: a palette list rewrites entry 142 after the glow on those steps; nothing else differs).</summary>
+    /// <summary>The same over all of stage 6 (M9 step 4c: the machine $24's hit flash and core pulse among the rest). On 4 single steps
+    /// (frames 104,307, 105,046, 122,299, 131,556) a list loaded after the ship covers the engine glow in entry 142 with $3A62
+    /// (M15 step 1b, <see cref="StageRun.GlowCovered"/>).</summary>
     [SkippableFact]
     public void Stage6PaletteFollowsTheCapture()
     {
         var capture = ShipCapture.Stage6();
         Skip.If(capture == null, "no stage 6 capture");
         var (failures, steps, asserted) = Compare(capture!, "stage6", capture!.SetupIndex + 1, null, output, seedFromPack: true, seedLeftovers: true);
-        var others = failures.Where(f => !f.Contains("entry 142:")).ToList();
-        Assert.True(others.Count == 0 && failures.Count <= 4, $"{failures.Count}+ mismatches:\n" + string.Join("\n", failures));
+        Assert.True(failures.Count == 0, $"{failures.Count}+ mismatches:\n" + string.Join("\n", failures));
         Assert.True(steps > 39000 && asserted > 10000000, $"{steps} steps, {asserted} compared");
     }
 
@@ -131,7 +130,6 @@ public class FullPaletteReplayTests(Xunit.Abstractions.ITestOutputHelper output)
         Array.Fill(original, -1);
         var failures = new List<string>();
         int limit = Environment.GetEnvironmentVariable("AXELAY_FAILS") is { } n ? int.Parse(n) : 15;
-        int lastListGlow = -1;
         var firstMismatch = new int[256];
         var mismatchSteps = new int[256];
         var episodes = new int[256];
@@ -162,10 +160,9 @@ public class FullPaletteReplayTests(Xunit.Abstractions.ITestOutputHelper output)
             if (original[0] < 0) continue;      // before the first full row
             steps++;
             var changed = run.Enemies.Palette.Changed;
-            // the ship writes the glow each step ($00:BB19), so it wins over a palette list (stage 4's list 07), except on the step the script loads the list: that runs after the ship
-            int listGlow = changed.TryGetValue(Ship.GlowColourIndex, out var glowInList) ? glowInList : -1;
-            bool listWroteGlow = listGlow >= 0 && listGlow != lastListGlow;
-            lastListGlow = listGlow;
+            // the ship writes the glow each step ($00:BB19), so it wins over a palette list, except on a step a list is loaded after the
+            // ship (stage 4's list 07, stage 6's lists at a section change): StageRun.GlowCovered (M15 step 1b)
+            bool listWroteGlow = run.GlowCovered;
 
             for (int e = 0; e < 256; e++)
             {

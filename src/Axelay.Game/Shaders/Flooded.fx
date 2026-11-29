@@ -75,23 +75,27 @@ float WaterIndex(float x, float y)
     return Rem(Quot(hi, 4.0), 8.0) * 4.0 + v;
 }
 
+// M16: a layer's map coordinate with the blend's fraction of a pixel (SideView.fx): exactly s + whole for a whole scroll
+float Fine(float s, float whole, float within) { float si = floor(s); return si + whole + floor(within + (s - si)); }
+
 float4 MainPS(float4 position : SV_POSITION, float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR
 {
     float2 p = floor(uv * float2(256.0, 224.0));
+    float2 within = uv * float2(256.0, 224.0) - p;
     float x = p.x, row = p.y;
     float4 scroll = tex2D(LineScroll, float2((row + 0.5) / 224.0, 0.5));
     float flags = round(scroll.w);
     bool bg1On = Rem(flags, 2.0) > 0.5, water = Quot(flags, 2.0) > 0.5;
 
     // sprites: r = CGRAM index, g = priority x 85, a = opaque
-    float4 s = tex2D(Sprites, (p + 0.5) / float2(256.0, 224.0));
+    float4 s = tex2D(Sprites, uv);   // the sprite layer is drawn at the picture's size (GpuSpriteLayer, M16 step 3)
     bool sOn = s.a > 0.5;
     float sPri = round(s.g * 255.0 / 85.0);
     float3 sCol = Colour(round(s.r * 255.0));
 
     // the sub screen, back to front: (black), S0, S1, BG2.0, BG1.0, S2, BG2.1, BG1.1, S3
-    float2 b1 = bg1On ? BgPixel(Bg1Map, float2(64.0, 64.0), scroll.x + x, scroll.y) : float2(0, 0);
-    float2 b2 = BgPixel(Bg2Map, Bg2MapSize, Rem(scroll.z + x, Bg2Repeat), Bg2V + row);
+    float2 b1 = bg1On ? BgPixel(Bg1Map, float2(64.0, 64.0), Fine(scroll.x, x, within.x), Fine(scroll.y, 0.0, within.y)) : float2(0, 0);
+    float2 b2 = BgPixel(Bg2Map, Bg2MapSize, Rem(Fine(scroll.z, x, within.x), Bg2Repeat), Fine(Bg2V, row, within.y));
     float3 sub = float3(0, 0, 0);
     if (sOn && sPri < 1.5) sub = sCol;
     if (b2.x > 0.5 && b2.y < 0.5) sub = Colour(b2.x);
@@ -102,7 +106,7 @@ float4 MainPS(float4 position : SV_POSITION, float4 color : COLOR0, float2 uv : 
     if (sOn && sPri > 2.5) sub = sCol;
 
     // the main screen: BG3 or colour 0, added onto the sub screen; on the HUD's lines the HUD's own pixels are not added ($2131 = $20)
-    float w = water ? WaterIndex(x, Bg3V + row) : 0.0;
+    float w = water ? WaterIndex(x, Fine(Bg3V, row, within.y)) : 0.0;
     float3 c5 = min(31.0, round(Colour(w) * 31.0) + round(sub * 31.0));
     if (HudShown > 0.5 && row < 31.0)
     {

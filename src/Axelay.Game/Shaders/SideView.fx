@@ -152,6 +152,10 @@ float Mode7Pixel(float x, float4 m)
     return p;
 }
 
+// M16: a layer's map coordinate at screen pixel `whole` and `within` (0-1) inside it, the scroll `s` with the blend's fraction of a pixel
+// (ViewMotion): floor(s) + whole + floor(within + fraction). With a whole scroll (not blending) exactly s + whole, as before.
+float Fine(float s, float whole, float within) { float si = floor(s); return si + whole + floor(within + (s - si)); }
+
 bool Has(float mask, float bit) { return Rem(Quot(mask, bit), 2.0) > 0.5; }
 
 // Mode 1 with BG3's high priority in front (as below), only the layers in `mask`; returns the colour and the top layer (0 BG1, 1 BG2, 2 BG3, 3 sprite, -1 backdrop)
@@ -174,6 +178,7 @@ float4 Mode1Masked(float mask, float2 b1, float2 b2, float2 b3, bool sOn, float 
 float4 MainPS(float4 position : SV_POSITION, float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR
 {
     float2 p = floor(uv * float2(256.0, 224.0));
+    float2 within = uv * float2(256.0, 224.0) - p;   // where in the original pixel (M16: the layers move by fractions of a pixel)
     float x = p.x, row = p.y;
     float4 scroll = LineAt(LineScroll, row);
     float4 extra = LineAt(LineExtra, row);
@@ -182,7 +187,7 @@ float4 MainPS(float4 position : SV_POSITION, float4 color : COLOR0, float2 uv : 
     bool bg2On = Bg2Shown > 0.5 && Rem(Quot(flags, 8.0), 2.0) < 0.5, windowLine = Quot(flags, 16.0) > 0.5;
 
     // sprites: r = CGRAM index, g = priority x 85, a = opaque
-    float4 s = tex2D(Sprites, (p + 0.5) / float2(256.0, 224.0));
+    float4 s = tex2D(Sprites, uv);   // the sprite layer is drawn at the picture's size (GpuSpriteLayer, M16 step 3)
     bool sOn = s.a > 0.5;
     float sPri = round(s.g * 255.0 / 85.0);
     float sIndex = round(s.r * 255.0);
@@ -200,17 +205,17 @@ float4 MainPS(float4 position : SV_POSITION, float4 color : COLOR0, float2 uv : 
     }
     else
     {
-        float v1 = scroll.y;
+        float v1 = scroll.y;   // the line's map y (with the blend's fraction: Fine below)
         if (mode2)
         {
             // BG mode 2: screen tile columns 1-32 take their vertical scroll from BG3's row of offsets (bit 13 set: the offset applies)
-            float column = Quot(x + extra.a, 8.0);
+            float column = Quot(Fine(extra.a, x, within.x), 8.0);   // the tile column BG1 is sampled in (M16: with the blend's fraction, as the layer)
             float4 offset = tex2D(Columns, float2((Rem(column - 1.0, 32.0) + 0.5) / 32.0, 0.5));
             if (column >= 1.0 && offset.x > 0.5) v1 = offset.y + 1.0 + row;
         }
-        float2 b1 = Bg1Shown < 0.5 && !mode2 ? float2(0, 0) : mode2 ? BandPixel(scroll.x + BandXOffset + x, v1) : BgPixel(Bg1Map, Bg1MapSize, scroll.x + x, v1);
-        float2 b2 = bg2On ? BgPixel(Bg2Map, Bg2MapSize, Bg2Pos.x + x, Bg2Pos.y + row) : float2(0, 0);
-        float2 b3 = bg3On ? Bg3Pixel(scroll.z + x, 1.0 + row) : float2(0, 0);
+        float2 b1 = Bg1Shown < 0.5 && !mode2 ? float2(0, 0) : mode2 ? BandPixel(Fine(scroll.x + BandXOffset, x, within.x), Fine(v1, 0.0, within.y)) : BgPixel(Bg1Map, Bg1MapSize, Fine(scroll.x, x, within.x), Fine(v1, 0.0, within.y));
+        float2 b2 = bg2On ? BgPixel(Bg2Map, Bg2MapSize, Fine(Bg2Pos.x, x, within.x), Fine(Bg2Pos.y, row, within.y)) : float2(0, 0);
+        float2 b3 = bg3On ? Bg3Pixel(Fine(scroll.z, x, within.x), 1.0 + row) : float2(0, 0);
         if (mode2)
         {
             // mode 2, back to front: backdrop, BG2.0, S0, BG1.0, S1, BG2.1, S2, BG1.1, S3
