@@ -1,0 +1,52 @@
+# Windows release: pushing a tag v* builds the game self-contained for Windows (64-bit) and attaches the zip to a
+# GitHub release. The zip has no game data: on first run the player's own ROM builds it (see tools/release/PLAY.txt).
+name: Windows release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore the shader compiler
+        run: dotnet tool restore
+
+      - name: Publish
+        run: dotnet publish src/Axelay.Game/Axelay.Game.csproj -c Release -r win-x64 --self-contained true -o out/Axelay
+
+      - name: Add boot ROM, licences and instructions
+        shell: pwsh
+        run: |
+          if (-not (Test-Path out/Axelay/Stage.mgfxo)) { throw 'compiled shaders missing from the publish folder' }
+          New-Item -ItemType Directory -Force out/Axelay/tools/boot-rom | Out-Null
+          Copy-Item tools/boot-rom/spc-boot.bin out/Axelay/tools/boot-rom/
+          Copy-Item LICENSE, THIRD-PARTY-NOTICES.md, tools/release/PLAY.txt out/Axelay/
+          Compress-Archive -Path out/Axelay -DestinationPath Axelay-Native-win-x64.zip
+
+      - name: Upload build (manual runs)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Axelay-Native-win-x64
+          path: Axelay-Native-win-x64.zip
+
+      - name: Create release (tags)
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $notes = "Windows 64-bit build, no .NET install needed. It contains no game data: on first run it asks for your own Axelay (USA) SNES ROM and builds the data from it once. See PLAY.txt in the zip."
+          gh release create $env:GITHUB_REF_NAME Axelay-Native-win-x64.zip --title "Axelay Native $($env:GITHUB_REF_NAME) (Windows)" --notes $notes

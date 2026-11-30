@@ -10,6 +10,7 @@
 # 2. ... then let in the known paths.
 !/.gitattributes
 !/.gitignore
+!/.github/
 !/.config/
 !/Axelay.slnx
 !/Directory.Build.props

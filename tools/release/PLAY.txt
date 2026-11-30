@@ -1,0 +1,16 @@
+Axelay Native - Windows build (64-bit, no .NET install needed)
+
+This build contains no game data. On first run it builds the game's data
+from your own copy of the Axelay (USA) SNES ROM:
+
+  1. Start Axelay.Game.exe.
+  2. When asked, give the path to your "Axelay (USA).sfc" file
+     (or start it as:  Axelay.Game.exe --rom "D:\Games\Axelay (USA).sfc").
+  3. The ROM is checked (SHA-1), the data is written to
+     %AppData%\Axelay\pack, and the game starts. Later runs need no ROM.
+
+Controls: arrows move, X fire, Z second fire, A/S change weapon, Enter pause.
+F1 menu, F3 rebind keys, F7 display filter, F11 or Alt+Enter fullscreen, Esc quit.
+
+Keep the tools\boot-rom folder next to the game: the data builder needs it.
+Licences: LICENSE and THIRD-PARTY-NOTICES.md.

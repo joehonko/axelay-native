@@ -20,6 +20,14 @@
     <Exec Command="dotnet mgfxc Shaders/Sprites.fx &quot;$(OutDir)Sprites.mgfxo&quot; /Profile:OpenGL" WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>
 
+  <!-- dotnet publish: the compiled shaders are made by Exec above, not items, so copy them into the publish folder too. -->
+  <Target Name="PublishShaders" AfterTargets="Publish">
+    <ItemGroup>
+      <CompiledShader Include="$(OutDir)*.mgfxo" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CompiledShader)" DestinationFolder="$(PublishDir)" />
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="..\Axelay.Core\Axelay.Core.csproj" />
     <ProjectReference Include="..\Axelay.Assets\Axelay.Assets.csproj" />
