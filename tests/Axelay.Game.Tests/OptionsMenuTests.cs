@@ -67,7 +67,7 @@ public class OptionsMenuTests
             // the description shown is the chosen item's, always two lines so the panel keeps its size
             var shown = rows.Where(r => r.Kind == MenuRowKind.Description).Select(r => r.Text).ToList();
             Assert.Equal(2, shown.Count);
-            Assert.Equal(OptionsMenu.Items[sel].Description[0], shown[0]);
+            Assert.Equal(OptionsMenu.Items[sel].Description[0], shown[0].TrimEnd());
         }
     }
 
@@ -76,6 +76,18 @@ public class OptionsMenuTests
     {
         var counts = Enumerable.Range(0, OptionsMenu.Items.Count).Select(i => OptionsMenu.Rows(new Settings(), Ctx, i).Count).Distinct();
         Assert.Single(counts);
+    }
+
+    [Fact]
+    public void TheSameWidthWhateverIsChosen()
+    {
+        // the panel is as wide as its longest line; moving between items must not make it grow and shrink (M17 step 5)
+        foreach (var c in new[] { Ctx, new MenuContext(true, true, HasPad: true) })
+        {
+            var widths = Enumerable.Range(0, OptionsMenu.Items.Count)
+                .Select(i => OptionsMenu.Rows(new Settings(), c, i).Max(r => r.Text.Length)).Distinct();
+            Assert.Single(widths);
+        }
     }
 
     [Fact]

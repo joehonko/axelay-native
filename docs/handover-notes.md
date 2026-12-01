@@ -2,6 +2,19 @@
 
 Moved out of CLAUDE.md on 2026-10-17 so that every session does not load them. Read the section you need (by heading); the newest milestone is first.
 
+## Carried into Milestone 18
+Added 2026-11-30 at the end of M17 (`milestone-17.md`, decision 0009).
+- **Where M18 starts:** not chosen yet; ask the user.
+- **Open: the Steam Deck check.** The user has no Deck for a while. When one is available: follow `docs/steam-deck.md` (Desktop Mode copy, Add a Non-Steam Game), then in Game Mode check the first run, sound, the controls (View+Menu opens the options menu), Quit, and on an OLED Deck 90 Hz with Smooth motion. Correct `docs/steam-deck.md` from what is found (it is written from what is known and says so).
+- **Open: a public release with the menu width fix** (M17 step 5b, private `9b7f230`; v1.1 does not have it). Method: the usual export and push (pushing is the user's call), then `git tag -a v1.1.1 -m ...` (or the next version) and `git push origin v1.1.1` in the public clone; the release workflow makes both files. No GitHub command-line tool here: check the run on the Actions page and the files at `https://github.com/user/axelay-native/releases/expanded_assets/<tag>` (the release page loads its file list late) in the built-in browser.
+- **Releases (M17):** v1.1 on public `9317e0e` (2026-11-30, workflow run #3): `Axelay-Native-win-x64.zip` (38 MB) and `Axelay-Native-x86_64.AppImage` (34.5 MB).
+- **Linux test route (M17):** WSL has no input devices (`/dev/input` missing), so pads only work on real Linux. A live USB works well: Rufus in ISO mode (FAT32) with the Ubuntu desktop image, the AppImage and the ROM in `Axelay/` on the same stick; in the live session `cp /cdrom/Axelay/* ~/Axelay/`, `chmod +x`, start. A FAT32 stick cannot mark files executable, so copy into the home first.
+- **Structure (M17):** `RomSearch` (search folders), `FirstRunSetup` (the first-run screen and its background build), `MenuInput` and `PadHold` (pad menu), `tools/release/linux/` (AppImage files, LF line endings), the release workflow's `windows`, `linux` and `release` jobs.
+- **New tests (M17):** `RomSearchTests`, `FirstRunSetupTests`, `MenuInputTests`, `OptionsMenuTests.TheSameWidthWhateverIsChosen`.
+- **Next free build folder:** sac1590. Tests: 680 passing (Core 391, RomTools 93, Assets 12, Convert 29, Sound 16, Game 139), 3 probes skipped.
+- **Still open for later:** smooth motion's known limits; the M9 display filters' look (not judged); the M8 ideas; M14 finding 2.6. The README gamepad claim is now checked (a Switch Pro pad on Windows and on Linux).
+- **Lessons (M17):** .NET returns an empty path for a special folder that does not exist yet; use `SpecialFolderOption.DoNotVerify`. A panel sized to its longest line changes size when a changing line is the longest: pad it, and test the width over every state. Sound in WSL is a little delayed (WSLg's relay); on real Linux it was fine.
+
 ## Carried into Milestone 17
 Added 2026-11-29 at the end of M16 (`milestone-16.md`).
 - **Where M17 starts:** not chosen yet; ask the user. M16 left the "Smooth motion" option (F1, off by default) working and checked by eye.

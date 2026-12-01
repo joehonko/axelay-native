@@ -158,24 +158,60 @@ for step 5.
 - AppImage: 36 MB. In WSL (empty home, stdin from `/dev/null`, ROM next to the AppImage in `~/axapp`): the first-run screen
   found the ROM, built the pack into `~/.config/Axelay/pack`, and the game started (window pictures checked with
   `AXELAY_RECORD`). The image mounts with FUSE in WSL. `~/runapp.sh` repeats that first run with a cleared `~/axtest2` home.
+  The user ran it: sound plays, a little delayed (Hypothesis: WSLg's sound path, PulseAudio relayed to Windows, adds latency on
+  top of the game's ~50 ms; listen again on a real Linux machine in step 5).
 - `release.yml` (private copy in `.github/workflows/`, exported to the public repository): jobs `windows` (win-x64 zip as
   before, plus the linux-x64 publish, since `mgfxc` runs on Windows; passed on as a one-day artifact), `linux` (ubuntu-latest:
   `make-appimage.sh`), `release` (tags only: one release with both files). A manual run keeps both files as run artifacts.
 - README "Download" covers Windows, Linux and the Steam Deck (Desktop Mode copy, "Add a Non-Steam Game", pad controls).
 - Tests: 679 passing (Core 391, RomTools 93, Assets 12, Convert 29, Sound 16, Game 138), 3 probes skipped on purpose (sac1587).
+- **Public release pushed (user's go-ahead):** M17 steps 1-4 as commit `9317e0e` on top of `49904de` in the public repository
+  (export into a scratch folder, copied into the public clone, staged list checked, `AppRun` and `make-appimage.sh` kept
+  executable with `git update-index --chmod=+x`, clean build, normal push). The repository answered anonymous requests on
+  2026-11-30 (it may no longer be private: the user's call). **Manual workflow run #2 (user's go-ahead) succeeded:** jobs
+  `windows` and `linux` passed, artifacts `Axelay-Native-win-x64` (38 MB) and `Axelay-Native-x86_64.AppImage` (34 MB); `release`
+  skipped (no tag). Started from the Actions page in the built-in browser (no GitHub command-line tool here).
+- **Step 4 done.** Not done: a tag (`v1.1`), only on the user's go-ahead.
 
+## Step 5 progress (2026-11-30)
+- **v1.1 released (user's go-ahead):** annotated tag `v1.1` on `9317e0e` pushed from the public clone; release workflow run #3
+  made the release "Axelay Native v1.1" with `Axelay-Native-win-x64.zip` (38 MB) and `Axelay-Native-x86_64.AppImage`
+  (34.5 MB), checked on the release page in the built-in browser.
+- `docs/steam-deck.md`: players' guide written from what is known (Desktop Mode copy, executable bit, first run, Add a
+  Non-Steam Game, controls by position, View+Menu for the options menu, 60 Hz LCD lock, 90 Hz OLED with Smooth motion and
+  vsync on, sound through PipeWire, updating). Marked as not yet tried on a real Deck.
+- **Live-USB check (user, 2026-11-30):** Ubuntu 26.04.1 desktop live stick (made with Rufus in ISO mode, FAT32, so the
+  AppImage and the ROM could sit on the same stick in `Axelay/`; copied into `~/Axelay` from `/cdrom/Axelay` in the live
+  session) with a Switch Pro pad on USB. Everything worked: the first run found the ROM, built the pack on screen and started;
+  sound; pad play with the buttons by position; the menu by pad (Select+Start) and Quit; fullscreen. One finding: the options
+  menu's panel grew and shrank while moving between items.
+- **Fix (5b):** the panel is as wide as its longest line, and with a pad connected the shorter pad hint left the chosen item's
+  description as the longest line. `OptionsMenu.Rows` pads the first description line to the longest description of any
+  item, so the width stays put. `OptionsMenuTests.TheSameWidthWhateverIsChosen` (keyboard and pad hint). Not yet in a public
+  release (v1.1 has the old behaviour).
+- Tests: 680 passing (Core 391, RomTools 93, Assets 12, Convert 29, Sound 16, Game 139), 3 probes skipped on purpose
+  (sac1588 Game, sac1589 the others).
+- **Step 5 done.** The Steam Deck check itself is left open (no Deck for a while): handover notes "Carried into Milestone 18".
+
+## Milestone 17 results
+Done 2026-11-30 (decision 0009).
+- **Linux build:** the game runs on Linux x86_64 from a self-contained publish (SDL2 resolver for the texture upload path,
+  invariant globalization, special folders with `DoNotVerify` so a fresh home works). Settings and the pack live in
+  `~/.config/Axelay`.
+- **First run without a console:** the game looks for the ROM by itself (beside the program or AppImage, `~/Axelay`,
+  `~/.config/Axelay`; on Windows the matching folders) and builds the pack in the window with its progress shown; with no ROM
+  found the window lists those folders and checks again on A or Enter (`FirstRunSetup`, `RomSearch`).
+- **Pad alone:** Select and Start together open the options menu; D-pad, A and B work inside; Quit (choose twice) is in the
+  menu; rebinding can be passed through by pad (`MenuInput`, `PadHold`).
+- **AppImage:** `tools/release/linux/` (AppRun, desktop file, own icon, PLAY.txt, `make-appimage.sh` with appimagetool 1.9.1);
+  relies on the host's glibc, GL and sound server (PulseAudio or PipeWire), bundles the .NET runtime, SDL2 and OpenAL Soft.
+- **Release:** `.github/workflows/release.yml` makes the Windows zip and the AppImage for every `v*` tag (the Linux publish
+  runs on the Windows job because the shader compiler needs Windows). **v1.1** (on public `9317e0e`) has both files.
+- **Checked:** WSL (first run, sound a little delayed there), a Switch Pro pad on Windows (menu), and an Ubuntu 26.04.1 live
+  USB with the Switch Pro pad (everything, by the user). Not checked: a real Steam Deck; `docs/steam-deck.md` is written from
+  what is known.
 
 ## Next session starts here
-**Step 4 open items first** (if not yet reported): the user's ear check of the AppImage's sound in WSL (`~/runapp.sh`), the
-user's go-ahead to export and push the public repository and run `release.yml` by hand (it must make both files), then a tag
-(`v1.1`) only on a separate go-ahead. Release method: `docs/handover-notes.md` "Carried into Milestone 11".
-
-**Step 5** (changed 2026-11-30 by the user's plan: no Steam Deck for a while): the check is the AppImage on a **Linux live USB**
-(Ubuntu or Bazzite) with the user's **Switch Pro pad**: first run (ROM beside the AppImage or in `~/Axelay`; on a live USB the
-home is fresh, so this is the real first run), the pack build on screen, sound, pad play (SDL2 drives Switch Pro pads itself:
-check the button layout, A/B may be swapped by position), the menu by pad (Select+Start) and Quit, fullscreen. Give the user
-exact steps (download the AppImage from the workflow run or release, copy the ROM, `chmod +x`, start; on Bazzite or Ubuntu live
-no install needed). Fix what they report. Then write `docs/steam-deck.md` from what is known (Desktop Mode copy, Add a Non-Steam
-Game, controls, ROM place, 90 Hz OLED and Smooth motion), and do the milestone end (results, decision 0009, roadmap, glossary,
-handover notes, CLAUDE.md status), with the **Steam Deck check left as an open item** in the handover notes. Next free build
-folder: sac1588.
+Milestone 17 is done. The next milestone is not chosen yet: ask the user (see `docs/handover-notes.md` "Carried into
+Milestone 18": the Steam Deck check when a Deck is available, a public release with the menu width fix, the older open items).
+Next free build folder: sac1590.

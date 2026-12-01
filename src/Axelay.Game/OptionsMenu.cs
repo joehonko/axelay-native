@@ -141,6 +141,12 @@ public static class OptionsMenu
         for (int i = 0; i < 2; i++) rows.Add(new(i < description.Length ? description[i] : "", MenuRowKind.Description));
         rows.Add(new("", MenuRowKind.Blank));
         rows.Add(new(c.HasPad ? PadHint : Hint, MenuRowKind.Hint));
+        // the panel is as wide as its longest line: pad the first description line to the longest description of any item,
+        // so moving between items never changes the width (found on the Linux live-USB check, M17 step 5)
+        int first = rows.FindIndex(r => r.Kind == MenuRowKind.Description);
+        rows[first] = rows[first] with { Text = rows[first].Text.PadRight(LongestDescription) };
         return rows;
     }
+
+    private static readonly int LongestDescription = Items.Max(i => i.Description.Max(line => line.Length));
 }
