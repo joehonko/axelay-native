@@ -2,6 +2,8 @@
 # Git hooks run under bash; CRLF line endings would break them on Windows
 tools/git-hooks/* text eol=lf
 *.sh text eol=lf
+# Linux release files (AppRun, .desktop) go into the AppImage as they are
+tools/release/linux/* text eol=lf
 # The asset packs are checked by SHA-256 in their manifests: keep their bytes exactly as written (no line-end conversion)
 assets/** -text
 tools/boot-rom/*.bin -text

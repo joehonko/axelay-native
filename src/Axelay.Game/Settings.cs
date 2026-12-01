@@ -39,7 +39,7 @@ public sealed record Settings
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
     /// <summary>The standard place of the file.</summary>
-    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Axelay", "settings.json");
+    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Axelay", "settings.json");
 
     /// <summary>Reads the file; the defaults when it is missing or broken (never throws).</summary>
     public static Settings Load(string? path = null)

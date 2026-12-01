@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Axelay Native
+Comment=Native remake-style port of a 1992 SNES shooter (needs your own ROM)
+Exec=AppRun
+Icon=axelay-native
+Terminal=false
+Categories=Game;ArcadeGame;

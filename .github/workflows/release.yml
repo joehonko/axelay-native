@@ -1,6 +1,7 @@
-# Windows release: pushing a tag v* builds the game self-contained for Windows (64-bit) and attaches the zip to a
-# GitHub release. The zip has no game data: on first run the player's own ROM builds it (see tools/release/PLAY.txt).
-name: Windows release
+# Release: pushing a tag v* builds the game self-contained for Windows (64-bit zip) and Linux (64-bit AppImage, also for the
+# Steam Deck) and attaches both to one GitHub release. Neither has game data: on first run the player's own ROM builds it (see
+# tools/release/PLAY.txt and tools/release/linux/PLAY.txt). A manual run (workflow_dispatch) keeps the files as run artifacts.
+name: Release
 
 on:
   push:
@@ -11,7 +12,8 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  windows:
+    # Both publishes run here: the shader compiler (mgfxc) runs on Windows, and the compiled OpenGL shaders are the same for Linux.
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,30 +25,71 @@ jobs:
       - name: Restore the shader compiler
         run: dotnet tool restore
 
-      - name: Publish
+      - name: Publish (Windows)
         run: dotnet publish src/Axelay.Game/Axelay.Game.csproj -c Release -r win-x64 --self-contained true -o out/Axelay
+
+      - name: Publish (Linux)
+        run: dotnet publish src/Axelay.Game/Axelay.Game.csproj -c Release -r linux-x64 --self-contained true -o out/linux-x64
 
       - name: Add boot ROM, licences and instructions
         shell: pwsh
         run: |
           if (-not (Test-Path out/Axelay/Stage.mgfxo)) { throw 'compiled shaders missing from the publish folder' }
+          if (-not (Test-Path out/linux-x64/Stage.mgfxo)) { throw 'compiled shaders missing from the Linux publish folder' }
           New-Item -ItemType Directory -Force out/Axelay/tools/boot-rom | Out-Null
           Copy-Item tools/boot-rom/spc-boot.bin out/Axelay/tools/boot-rom/
           Copy-Item LICENSE, THIRD-PARTY-NOTICES.md, tools/release/PLAY.txt out/Axelay/
           Compress-Archive -Path out/Axelay -DestinationPath Axelay-Native-win-x64.zip
 
-      - name: Upload build (manual runs)
-        if: github.ref_type != 'tag'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: Axelay-Native-win-x64
           path: Axelay-Native-win-x64.zip
 
-      - name: Create release (tags)
-        if: github.ref_type == 'tag'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64-publish
+          path: out/linux-x64
+          retention-days: 1
+
+  linux:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x64-publish
+          path: out/linux-x64
+
+      - name: Make the AppImage
+        run: |
+          chmod +x out/linux-x64/Axelay.Game
+          sh tools/release/linux/make-appimage.sh out/linux-x64 out/appimage
+          mv out/appimage/Axelay-Native-x86_64.AppImage .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Axelay-Native-x86_64.AppImage
+          path: Axelay-Native-x86_64.AppImage
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Axelay-Native-win-x64
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Axelay-Native-x86_64.AppImage
+
+      - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
         run: |
-          $notes = "Windows 64-bit build, no .NET install needed. It contains no game data: on first run it asks for your own Axelay (USA) SNES ROM and builds the data from it once. See PLAY.txt in the zip."
-          gh release create $env:GITHUB_REF_NAME Axelay-Native-win-x64.zip --title "Axelay Native $($env:GITHUB_REF_NAME) (Windows)" --notes $notes
+          notes="Windows 64-bit zip and Linux 64-bit AppImage (also for the Steam Deck); no .NET install needed. Neither contains game data: on first run the game builds it once from your own Axelay (USA) SNES ROM. See PLAY.txt in the zip or the README's Download section."
+          gh release create "$GITHUB_REF_NAME" Axelay-Native-win-x64.zip Axelay-Native-x86_64.AppImage --repo "$GITHUB_REPOSITORY" --title "Axelay Native $GITHUB_REF_NAME" --notes "$notes"

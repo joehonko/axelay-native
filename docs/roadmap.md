@@ -21,6 +21,7 @@ Re-planned 2026-10-10 for the native approach (decision 0003); revised 2026-10-1
 | M14 | Full code review | **Done 2026-11-28** (`milestone-14.md`): `/code-review` of Game, Assets, Convert, Sound and Core's flow paths; 11 of 12 findings fixed (saved Mute could not be undone, F1/F6/F7 bindable, Alt+Enter release paused, the converter wiped any output folder, pack setup errors, rebuild safety), 1 recorded; no Core behaviour changed | All tests pass (605), findings recorded (met, 2026-11-28) |
 | M15 | Last accuracy items, boss rush shot pictures | **Done 2026-11-28** (`milestone-15.md`): the first demo replays to its end, stage 6 palette entry 142 ported, `$5F` is the boss warning voice (by ear; the rush keeps it out), the rush shot pictures after a death fixed (`RushWeaponPicturesTests`) | Each item fixed or recorded; the user sees right shots after a death on every rush fight (met, 2026-11-28) |
 | M16 | True high-frame-rate motion | **Done 2026-11-29** (`milestone-16.md` "Milestone 16 results", decision 0008): the "Smooth motion" option (F1, off by default) draws between the last two logic steps on fast screens: fraction from the frame pacer, `ViewMotion` offsets for layers, tables, mode 7, water and sprites matched by owner and moved object by object; logic unchanged, off byte-identical; checked smooth by the user at 144 Hz | Replays unchanged; off = today's picture; the user judges motion and feel on a high-refresh screen |
+| M17 | Linux AppImage and Steam Deck | Planned 2026-11-30 (`milestone-17.md`): Linux build, first run without a console, pad-only menu and Quit, AppImage on the tag release, Steam Deck guide and check |
 
 ## Model per milestone
 User decision (2026-10-11): one model for the whole milestone session, no switching mid-session (switching costs more tokens than it saves). If a milestone needs Opus at any point, the whole session runs on Opus. Reasoning: reading the original's code and finding unknown data formats is where errors are costly and hard to notice, so it gets the strongest model; well-defined work checked by replay tests is fine on a faster one. The handover at the end of each milestone (CLAUDE.md status) says which model the next one needs.
@@ -43,6 +44,7 @@ User decision (2026-10-11): one model for the whole milestone session, no switch
 | M14 | Opus 5.5 | Full code review (one session) |
 | M15 | Opus 5.5 | Last accuracy items and the boss rush shot pictures (named 2026-11-28; step 1 reads the original) |
 | M16 | Opus 5.5 | True high-frame-rate motion (named 2026-11-28; renderer design, decision 0008) |
+| M17 | Opus 5.5 | Linux AppImage and Steam Deck (named 2026-11-30; host and packaging work) |
 
 Haiku 5.5 only for small chores (doc tidying, renames), not for a milestone. Fable 5.1 not assessed.
 

@@ -31,7 +31,7 @@ public static class BootRomFile
                 yield return Path.Combine(dir.FullName, "tools", "boot-rom", FileName);
                 yield return Path.Combine(dir.FullName, "Mesen", FileName);
             }
-        yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Axelay", FileName);
+        yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Axelay", FileName);
     }
 
     /// <summary>Reads and checks the boot ROM dump; throws <see cref="PackSetupException"/> with what to do when there is none.</summary>

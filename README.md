@@ -12,10 +12,19 @@ This repository contains **no game data**: no ROM, no art, no music. You need yo
 (the headerless dump, SHA-1 `5ef7d869547a47cfb73402151330140a83ffed45`; the game checks the exact version and tells you both hashes if yours differs; copier-header files are refused). On the first run the game converts your ROM
 into an asset pack in your user folder (`%AppData%/Axelay/pack` on Windows); the ROM is not needed again afterwards.
 
-## Download (Windows)
-A ready-made Windows build (64-bit, no .NET install needed) is under **Releases** on the repository page. Unzip it, start
-`Axelay.Game.exe` and give it your ROM when asked; `PLAY.txt` in the zip has the details. Each version tag (`v*`) builds it on
-GitHub from this code (`.github/workflows/release.yml`).
+## Download (Windows, Linux, Steam Deck)
+Ready-made builds (64-bit, no .NET install needed, no game data) are under **Releases** on the repository page. Each version tag
+(`v*`) builds them on GitHub from this code (`.github/workflows/release.yml`).
+
+- **Windows:** `Axelay-Native-win-x64.zip`. Unzip it, start `Axelay.Game.exe` and give it your ROM when asked; `PLAY.txt` in the
+  zip has the details.
+- **Linux:** `Axelay-Native-x86_64.AppImage`. Put your `Axelay (USA).sfc` next to the AppImage (or in `~/Axelay`), make the
+  AppImage executable (`chmod +x`, or the file's properties) and start it. It finds the ROM, builds the game data into
+  `~/.config/Axelay/pack` once, and starts; if it finds no ROM, the window says where to put it. Sound goes through PulseAudio or
+  PipeWire (standard on current desktops).
+- **Steam Deck:** in Desktop Mode, copy the AppImage and the ROM into one folder (for example `~/Axelay`), make the AppImage
+  executable, and add it to Steam with "Add a Non-Steam Game". In Game Mode it plays with the Deck's controls: Start pauses, and
+  Select and Start together open the options menu (D-pad moves, A chooses, B closes; Quit is in the menu).
 
 ## Build and run
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).

@@ -61,6 +61,7 @@ public static class TextureUpload
         if (GlTexture == null || GlFormat == null || GlType == null) return;
         try
         {
+            if (!OperatingSystem.IsWindows()) NativeLibrary.SetDllImportResolver(typeof(TextureUpload).Assembly, ResolveSdl);
             T? Proc<T>(string name) where T : Delegate =>
                 SDL_GL_GetProcAddress(name) is var p && p != IntPtr.Zero ? Marshal.GetDelegateForFunctionPointer<T>(p) : null;
             var bind = Proc<BindTextureFn>("glBindTexture");
@@ -69,6 +70,21 @@ public static class TextureUpload
             if (bind == null || get == null || sub == null) return;
             (_bind, _getInteger, _subImage) = (bind, get, sub);
         }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or InvalidOperationException) { }
+    }
+
+    /// <summary>
+    /// On Linux and macOS the SDL library MonoGame loads is not called "SDL2" (M17 step 1): map the name to the file names
+    /// SDL ships under, so the direct path finds the same library (already loaded by MonoGame, so the same handle).
+    /// </summary>
+    private static IntPtr ResolveSdl(string name, Assembly assembly, DllImportSearchPath? path)
+    {
+        if (name != "SDL2") return IntPtr.Zero;
+        string[] candidates = OperatingSystem.IsMacOS()
+            ? ["libSDL2-2.0.0.dylib", "libSDL2.dylib"]
+            : ["libSDL2-2.0.so.0", "libSDL2-2.0.so", "libSDL2.so"];
+        foreach (var file in candidates)
+            if (NativeLibrary.TryLoad(file, assembly, path, out var handle)) return handle;
+        return IntPtr.Zero;
     }
 }

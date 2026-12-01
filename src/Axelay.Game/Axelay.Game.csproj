@@ -5,6 +5,11 @@
     <RootNamespace>Axelay.Game</RootNamespace>
   </PropertyGroup>
 
+  <!-- Linux and macOS builds (M17): no ICU needed. The game uses no culture-specific text; Windows builds stay as they were. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' and !$(RuntimeIdentifier.StartsWith('win'))">
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.5.1" />
   </ItemGroup>

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts the game inside the AppImage. The game finds its boot ROM beside itself (usr/lib/axelay/tools/boot-rom), looks for
+# the player's ROM next to the AppImage ($APPIMAGE), in ~/Axelay and in ~/.config/Axelay, and keeps its data in ~/.config/Axelay.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/lib/axelay/Axelay.Game" "$@"

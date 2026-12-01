@@ -22,12 +22,15 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
     public const int Width = 256, Height = 224;
 
     private readonly GraphicsDeviceManager _graphics;
-    private readonly StageSession _session;
+    private StageSession _session;   // null only while the first-run screen is up (M17 step 2)
+    private FirstRunSetup? _setup;
+    private readonly Func<StageSession>? _startGame;
+    private readonly bool _mute;
     private readonly ShotRequest? _shot;
     private readonly FramePacer _pacer = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly FrameLog? _log;
-    private readonly GameAudio? _audio;
+    private GameAudio? _audio;
     private IStageRenderer? _renderer;
     private MenuRenderer? _menu;
     private WeaponSelectPicture? _weaponPicture;
@@ -54,8 +57,19 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
     /// <param name="mute">No sound (--mute wins over the settings; picture checks never play it).</param>
     /// <param name="settings">The options (null: read from the settings file; picture checks use the defaults).</param>
     public GameHost(StageSession session, ShotRequest? shot = null, bool mute = false, Settings? settings = null)
+        : this(session, null, null, shot, mute, settings) { }
+
+    /// <summary>The first run (M17 step 2): the window shows <paramref name="setup"/> (where to put the ROM, the pack build) and
+    /// then starts the game with the session <paramref name="startGame"/> makes from the new pack.</summary>
+    public GameHost(FirstRunSetup setup, Func<StageSession> startGame, bool mute = false)
+        : this(null, setup, startGame, null, mute, null) { }
+
+    private GameHost(StageSession? session, FirstRunSetup? setup, Func<StageSession>? startGame, ShotRequest? shot, bool mute, Settings? settings)
     {
-        _session = session;
+        _session = session!;
+        _setup = setup;
+        _startGame = startGame;
+        _mute = mute;
         _shot = shot;
         _settings = settings ?? (shot == null ? Settings.Load() : new Settings());
         if (Enum.TryParse<DisplayFilter>(Environment.GetEnvironmentVariable("AXELAY_FILTER"), true, out var envFilter)) _settings = _settings with { Filter = envFilter };   // for picture checks
@@ -63,7 +77,7 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
         _controls = ControlMap.FromSettings(_settings);
         _log = shot == null ? FrameLog.FromEnvironment(_clock) : null;
         // the settings' Mute only sets the volume to 0 (ApplyAudioSettings), so the menu can turn the sound back on (M14)
-        _audio = shot == null && !mute ? GameAudio.TryCreate(session.Pack) : null;
+        _audio = shot == null && !mute && session != null ? GameAudio.TryCreate(session.Pack) : null;
         ApplyAudioSettings();
         _graphics = new GraphicsDeviceManager(this)
         {
@@ -82,11 +96,48 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
 
     protected override void Initialize()
     {
+        if (_setup != null) _setup.CheckAgain(_clock.Elapsed.TotalSeconds);
+        else PrepareSession();
+        base.Initialize();
+    }
+
+    private void PrepareSession()
+    {
         _session.Flow.SelectedMode = ModeOverride ?? _settings.GameMode;
         // --boss / --skip ran their first run ahead before the mode was known (M14): run it again in the chosen mode
         if (_shot == null && (_session.SkipToBoss || _session.SkipSteps > 0) && _session.Flow.PlayMode != _session.Flow.SelectedMode) _session.Restart();
-        base.Initialize();
     }
+
+    /// <summary>The first-run screen's frame: check again (A, Start, Enter, Space), quit (B, Back, Esc; not while building),
+    /// fullscreen (F11, Alt+Enter); when the pack is ready, the game starts.</summary>
+    private void SetupStep()
+    {
+        var setup = _setup!;
+        double now = _clock.Elapsed.TotalSeconds;
+        var keys = Keyboard.GetState();
+        var pad = GamePad.GetState(PlayerIndex.One);
+        bool Key(Keys k) => keys.IsKeyDown(k) && !_previousKeys.IsKeyDown(k);
+        bool Button(Buttons b) => pad.IsButtonDown(b) && !_previousPad.IsButtonDown(b);
+        bool alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
+        if (Key(Keys.F11) || alt && Key(Keys.Enter)) ToggleFullscreen();
+        else if (Key(Keys.Enter) || Key(Keys.Space) || Button(Buttons.A) || Button(Buttons.Start)) setup.CheckAgain(now);
+        if (setup.State != FirstRunSetup.Phase.Building && (Key(Keys.Escape) || Button(Buttons.B) || Button(Buttons.Back))) Exit();
+        _previousKeys = keys;
+        _previousPad = pad;
+        _setupPad = pad.IsConnected;
+        setup.Poll(now);
+        _pacer.Reset();
+        Window.Title = "Axelay - first run";
+        if (!setup.Finished(now)) return;
+        _session = _startGame!();
+        _setup = null;
+        _audio = !_mute ? GameAudio.TryCreate(_session.Pack) : null;
+        ApplyAudioSettings();
+        PrepareSession();
+        _holdEnter = true;   // the Enter that chose "check again" is not the game's Start
+    }
+
+    private bool _setupPad;
 
     protected override void LoadContent()
     {
@@ -96,7 +147,7 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
     /// <summary>The renderer of the session's stage (top or side view), made again whenever another stage starts.</summary>
     private void NewRenderer()
     {
-        if (!_session.HasRun || _rendererStage == _session.StageVersion && _renderer != null) return;
+        if (_session == null || !_session.HasRun || _rendererStage == _session.StageVersion && _renderer != null) return;
         _renderer?.Dispose();
         _renderer = _session.Run.Water != null
             ? new FloodedViewRenderer(GraphicsDevice, _session, Path.Combine(AppContext.BaseDirectory, "Flooded.mgfxo"))
@@ -119,22 +170,26 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
     protected override void Update(GameTime gameTime)
     {
         if (_shot != null) { base.Update(gameTime); return; }
+        if (_setup != null) { SetupStep(); base.Update(gameTime); return; }
         _log?.BeginUpdate();
         var keys = Keyboard.GetState();
         var before = _previousKeys;   // Pressed is also read below, after _previousKeys moves on (N stepped nothing before)
+        var padState = GamePad.GetState(PlayerIndex.One);
         if (_rebind >= 0)
         {
-            RebindStep(keys, before, GamePad.GetState(PlayerIndex.One));
+            RebindStep(keys, before, padState);
             _pacer.Reset();
+            if (_rebind < 0) HoldPressedButtons();
             if (_rebind < 0 && !_paused) _audio?.Freeze(false);
             _previousKeys = keys;
-            Window.Title = $"Axelay - REBIND: press a key (or gamepad button) for {ControlMap.Buttons12[Math.Max(_rebind, 0)]} ({_rebind + 1}/12), Esc cancels{_flash}";
+            Window.Title = $"Axelay - REBIND: press a key (or gamepad button) for {ControlMap.Buttons12[Math.Max(_rebind, 0)]} ({_rebind + 1}/12), D-pad skips, Esc cancels{_flash}";
             base.Update(gameTime);
             return;
         }
         if (_menuOpen)
         {
-            MenuStep(keys, before);
+            MenuStep(keys, before, padState, _previousPad);
+            _previousPad = padState;
             _pacer.Reset();
             _previousKeys = keys;
             Window.Title = "Axelay - OPTIONS";
@@ -142,7 +197,9 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
             return;
         }
         bool Pressed(Keys k) => HostKeys.Pressed(k, keys, before, Dev);   // P, N, F5, F2, F12 only with --dev (M9 step 7)
-        if (Pressed(Keys.F1)) { OpenMenu(); _previousKeys = keys; base.Update(gameTime); return; }
+        var padBefore = _previousPad;
+        _previousPad = padState;
+        if (Pressed(Keys.F1) || MenuInput.Opens(padState, padBefore)) { OpenMenu(); _previousKeys = keys; base.Update(gameTime); return; }
         if (Pressed(Keys.OemPlus) || Pressed(Keys.Add)) ChangeScale(1);
         if (Pressed(Keys.OemMinus) || Pressed(Keys.Subtract)) ChangeScale(-1);
         if (Pressed(Keys.Escape)) Exit();
@@ -165,7 +222,7 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
 
         int steps = _pacer.Advance(_clock.Elapsed.TotalSeconds, _graphics.SynchronizeWithVerticalRetrace);
         if (_paused) steps = Pressed(Keys.N) ? 1 : 0;
-        var pad = Controls.Read(gameKeys, GamePad.GetState(PlayerIndex.One), _controls);
+        var pad = _padHold.Apply(Controls.Read(gameKeys, padState, _controls));   // unchanged unless a menu press is still held
         for (int i = 0; i < steps; i++)
         {
             if (_holdFrames > 0) { _holdFrames--; _audio?.Frame([]); continue; }   // the original's long steps (GameFlow.StepFrames)
@@ -232,6 +289,8 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
         }
         foreach (var key in keys.GetPressedKeys())
             if (!before.IsKeyDown(key) && _controls.Bind(button, key)) { done = true; break; }
+        // a pad alone cannot bind the keys' directions (the pad's are fixed): the D-pad or stick skips a prompt, keeping its binding
+        if (!done && MenuInput.DirectionPressed(pad, prevPad)) done = true;
         if (!done && pad.IsConnected)
             foreach (var b in ControlMap.PadRebindable)
                 if (b == button)
@@ -309,29 +368,42 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
         ChangeSetting(_settings with { GameMode = next }, $"game mode: {next.ToString().ToLowerInvariant()}");
     }
 
-    // ---- the on-screen options menu (M9 step 2): F1 opens it, the game is frozen while it is open ----
+    // ---- the on-screen options menu (M9 step 2): F1 or the pad's Select and Start together open it (M17 step 3); the game is
+    // frozen while it is open ----
     private bool _menuOpen;
-    private int _menuItem;
+    private readonly MenuState _menuState = new();
+    private PadHold _padHold;
     private IReadOnlyList<MenuRow> MenuRows() =>
-        OptionsMenu.Rows(_settings, new MenuContext(_audio != null, _session.Flow.Mode is FlowMode.Title or FlowMode.Options), _menuItem);
+        OptionsMenu.Rows(_settings, new MenuContext(_audio != null, _session.Flow.Mode is FlowMode.Title or FlowMode.Options,
+            GamePad.GetState(PlayerIndex.One).IsConnected, _menuState.QuitArmed), _menuState.Item);
 
-    private void OpenMenu() { _menuOpen = true; _menuItem = 0; _audio?.Freeze(true); _pacer.Reset(); }
-    private void CloseMenu() { _menuOpen = false; if (!_paused) _audio?.Freeze(false); _pacer.Reset(); }
+    private void OpenMenu() { _menuOpen = true; _menuState.Reset(); _audio?.Freeze(true); _pacer.Reset(); }
+    private void CloseMenu() { _menuOpen = false; _menuState.Reset(); HoldPressedButtons(); if (!_paused) _audio?.Freeze(false); _pacer.Reset(); }
+
+    /// <summary>The buttons down now stay out of the game until let go: the press that closed the menu (Enter, A, Start) or ended
+    /// rebinding is not the game's.</summary>
+    private void HoldPressedButtons() =>
+        _padHold.Hold(Controls.Read(HostKeys.GameKeys(Keyboard.GetState()), GamePad.GetState(PlayerIndex.One), _controls));
 
     private void ApplyAudioSettings() { if (_audio == null) return; _audio.Volume = _settings.Mute ? 0 : _settings.Volume; _audio.Filter = _settings.AudioFilter; }
 
-    /// <summary>One update with the menu open: Up/Down choose, Left/Right (or Enter) change, Esc or F1 closes.</summary>
-    private void MenuStep(KeyboardState keys, KeyboardState before)
+    /// <summary>One update with the menu open: keys and pad to commands (<see cref="MenuInput"/>), then each command through the
+    /// cursor (<see cref="MenuState"/>) to a change, close or quit.</summary>
+    private void MenuStep(KeyboardState keys, KeyboardState before, GamePadState pad, GamePadState padBefore)
     {
-        bool Pressed(Keys k) => keys.IsKeyDown(k) && !before.IsKeyDown(k);
-        if (Pressed(Keys.Escape) || Pressed(Keys.F1)) { CloseMenu(); return; }
-        if (Pressed(Keys.Up)) _menuItem = OptionsMenu.Move(_menuItem, -1);
-        if (Pressed(Keys.Down)) _menuItem = OptionsMenu.Move(_menuItem, 1);
-        int dir = Pressed(Keys.Right) ? 1 : Pressed(Keys.Left) ? -1 : 0;
-        bool enter = Pressed(Keys.Enter) || Pressed(Keys.Space);
-        if (dir == 0 && !enter) return;
-        int step = dir == 0 ? 1 : dir;
-        switch (OptionsMenu.Items[_menuItem].Id)
+        foreach (var command in MenuInput.Commands(keys, before, pad, padBefore))
+        {
+            var action = _menuState.Apply(command);
+            if (action.Kind == MenuActionKind.Close) { CloseMenu(); return; }
+            if (action.Kind == MenuActionKind.Quit) { Exit(); return; }
+            if (action.Kind == MenuActionKind.Change) ChangeItem(action.Item, action.Step);
+            if (!_menuOpen) return;   // rebinding took over
+        }
+    }
+
+    private void ChangeItem(MenuItemId id, int step)
+    {
+        switch (id)
         {
             case MenuItemId.Fullscreen: ToggleFullscreen(); break;
             case MenuItemId.WindowScale: ChangeScale(step); break;
@@ -356,7 +428,6 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
             case MenuItemId.GameMode: ToggleGameMode(); break;
             case MenuItemId.RebindControls: CloseMenu(); _rebind = 0; _audio?.Freeze(true); _previousPad = GamePad.GetState(PlayerIndex.One); _flash = ""; break;
             case MenuItemId.ResetControls: ResetControls(); break;
-            case MenuItemId.Close: CloseMenu(); break;
         }
     }
 
@@ -437,6 +508,7 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
 
     protected override void EndDraw()
     {
+        long recordStep = _session?.Steps ?? 0;   // 0 on the first-run screen (M17 step 2)
         if (_record != null && _recordFull)
         {
             if (_draws++ % 60 == 59 && _recorded < 20)
@@ -447,7 +519,7 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
                 using var ft = new Texture2D(GraphicsDevice, fw, fh);
                 ft.SetData(full);
                 Directory.CreateDirectory(_record);
-                using var ff = File.Create(Path.Combine(_record, $"f{_session.Steps:D6}-{_recorded++:D4}.png"));
+                using var ff = File.Create(Path.Combine(_record, $"f{recordStep:D6}-{_recorded++:D4}.png"));
                 ft.SaveAsPng(ff, fw, fh);
             }
         }
@@ -463,7 +535,7 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
             using var t = new Texture2D(GraphicsDevice, sw, sh);
             t.SetData(small);
             Directory.CreateDirectory(_record);
-            using var file = File.Create(Path.Combine(_record, $"r{_session.Steps:D6}-{_recorded++:D4}.png"));
+            using var file = File.Create(Path.Combine(_record, $"r{recordStep:D6}-{_recorded++:D4}.png"));
             t.SaveAsPng(file, sw, sh);
         }
         base.EndDraw();
@@ -473,9 +545,18 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
 
     protected override void Draw(GameTime gameTime)
     {
+        if (_setup != null)
+        {
+            GraphicsDevice.Clear(Color.Black);
+            _overlay ??= new ToastOverlay(GraphicsDevice);
+            _overlay.DrawMenu(_setup.Rows(_clock.Elapsed.TotalSeconds, _setupPad), GraphicsDevice.PresentationParameters.BackBufferWidth,
+                GraphicsDevice.PresentationParameters.BackBufferHeight, keepCase: true);   // paths keep their letter case (Linux)
+            base.Draw(gameTime);
+            return;
+        }
         DrawScene(gameTime);
         string text = _rebind >= 0
-            ? $"REBIND: PRESS A KEY FOR {ControlMap.Buttons12[Math.Max(_rebind, 0)]} ({_rebind + 1}/12), ESC CANCELS"
+            ? $"REBIND: PRESS A KEY OR PAD BUTTON FOR {ControlMap.Buttons12[Math.Max(_rebind, 0)]} ({_rebind + 1}/12), D-PAD SKIPS, ESC CANCELS"
             : _flash.Length > 3 && _clock.Elapsed.TotalSeconds <= _flashUntil ? _flash[3..] : "";
         if (_menuOpen && _shot == null)
         {

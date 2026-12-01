@@ -15,7 +15,7 @@ public sealed class PackSetupException(string message) : Exception(message);
 public static class PackSetup
 {
     public static string DefaultUserPackDir =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Axelay", "pack");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Axelay", "pack");
 
     public static bool IsPack(string? dir) => dir != null && File.Exists(Path.Combine(dir, "manifest.json"));
 
@@ -70,6 +70,7 @@ public static class PackSetup
         {
             log?.Invoke("Building the asset pack from your ROM (once)...");
             BasePackConverter.Convert(rom, temp, bootRom);
+            log?.Invoke("Checking the new pack...");
             var problems = PackValidator.Validate(temp);
             if (problems.Count > 0)
                 throw new PackSetupException("The built pack failed validation: " + string.Join("; ", problems.Take(3)));

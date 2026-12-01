@@ -265,8 +265,12 @@ if (shotAt >= 0)
     shot = ShotFromCapture(shotArgs[0], int.Parse(shotArgs[1]), shotArgs[2], shotArgs.Count > 3 ? int.Parse(shotArgs[3]) : 2);
 }
 
+bool anyShot = stage2Shot != null || stage3Shot != null || stage4Shot != null || stage5Shot != null || stage6Shot != null || play != null;
+// a plain run (no picture check) can set up its pack in the game window (M17 step 2)
+bool plainRun = !anyShot && shot == null && shipShot == null && endingShot == null && continueShot == null && flowShot == null && weaponShot == null;
 string? packDir = null;
-try { packDir = ResolvePack(rest.Count > 0 ? rest[0] : null, romArg); }
+FirstRunSetup? firstRun = null;
+try { (packDir, firstRun) = ResolvePack(rest.Count > 0 ? rest[0] : null, romArg, plainRun); }
 catch (Axelay.Convert.PackSetupException e) { Console.Error.WriteLine(e.Message); return 1; }
 catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
 {
@@ -277,6 +281,12 @@ catch (Exception e) when (e is IOException or UnauthorizedAccessException or Sys
 if (endingShot != null && packDir != null)
 {
     MenuShots.EndingSteps(Pack.Load(packDir), endingLevel ?? 1, int.Parse(endingShot[0]), endingShot[1]);
+    return 0;
+}
+if (firstRun != null)
+{
+    using var setupGame = new GameHost(firstRun, () => MakeSession(Axelay.Convert.PackSetup.DefaultUserPackDir), mute) { ModeOverride = modeOverride, Dev = dev };
+    setupGame.Run();
     return 0;
 }
 if (packDir == null || !File.Exists(Path.Combine(packDir, "manifest.json")))
@@ -300,20 +310,7 @@ if (weaponShot != null)
     MenuShots.Weapon(Pack.Load(packDir), int.Parse(weaponShot[0]) - 1, System.Convert.ToUInt16(weaponShot[1], 16), weaponShot[2], weaponShot.Skip(3));
     return 0;
 }
-bool anyShot = stage2Shot != null || stage3Shot != null || stage4Shot != null || stage5Shot != null || stage6Shot != null || play != null;
-var session = new StageSession(Pack.Load(packDir), startStage, toBoss && stage2Shot == null && stage4Shot == null && stage6Shot == null, lives, holdLives,
-    powerOn: stageAt < 0 && !toBoss && skipSteps == 0 && !anyShot && endingLevel == null, skipSteps: skipSteps);   // M6 step 5: the game starts at the Konami logo
-if (practiceLevel is { } level)
-{
-    session.Flow.SetPracticeLevel(level);
-    if (stageAt >= 0 || toBoss || skipSteps > 0) session.Restart();   // the run the session started already took the old level
-}
-if (endingLevel is { } el)
-{
-    session.Flow.Options.Level = Math.Min(el, 2);
-    session.Flow.StartAtEnding();
-    session.Flow.Difficulty = el;
-}
+var session = MakeSession(packDir);
 if (stage2Shot != null)
     shot = ShotFromStage2Capture(session, stage2Shot[0], int.Parse(stage2Shot[1]), stage2Shot[2], stage2Shot.Contains("nosprites"));
 if (stage3Shot != null)
@@ -334,6 +331,25 @@ if (shot != null && nativeSize != null) shot = shot with { NativeSize = nativeSi
 using var game = new GameHost(session, shot, mute) { ModeOverride = modeOverride, Dev = dev };
 game.Run();
 return 0;
+
+// the game session from the pack and the command line's choices (also made by the window after a first-run build, M17 step 2)
+StageSession MakeSession(string dir)
+{
+    var made = new StageSession(Pack.Load(dir), startStage, toBoss && stage2Shot == null && stage4Shot == null && stage6Shot == null, lives, holdLives,
+        powerOn: stageAt < 0 && !toBoss && skipSteps == 0 && !anyShot && endingLevel == null, skipSteps: skipSteps);   // M6 step 5: the game starts at the Konami logo
+    if (practiceLevel is { } level)
+    {
+        made.Flow.SetPracticeLevel(level);
+        if (stageAt >= 0 || toBoss || skipSteps > 0) made.Restart();   // the run the session started already took the old level
+    }
+    if (endingLevel is { } el)
+    {
+        made.Flow.Options.Level = Math.Min(el, 2);
+        made.Flow.StartAtEnding();
+        made.Flow.Difficulty = el;
+    }
+    return made;
+}
 
 static string? FindBasePack()
 {
@@ -624,10 +640,14 @@ static ShotRequest ShotFromShipCapture(StageSession session, string csv, int fra
 }
 
 // Pack lookup (M10 step 1): CLI pack folder, then %AppData%/Axelay/pack, then the repository's assets/base (development).
-// With none, or with --rom, the pack is built from the player's ROM (--rom, AXELAY_ROM, or asked for on the console).
+// With none, or with --rom, the pack is built from the player's ROM (--rom, AXELAY_ROM, a ROM found in a known folder (M17 step 2,
+// RomSearch), or asked for on the console).
 // A found pack that is older than this build (M10 step 3b: no sound boot ROM in it) is rebuilt when it is the player's own pack
 // (the one in %AppData%), otherwise refused with a "rebuild your pack" message.
-static string? ResolvePack(string? cliPack, string? romArg)
+// M17 step 2: for a plain run (no picture check), a ROM found by itself is built in the game window with its progress shown, and
+// with none found and no console to ask on (a desktop icon, the Steam Deck's Game Mode) the window says where to put it
+// (FirstRunSetup); the returned setup is run by GameHost before the game starts.
+static (string? Pack, FirstRunSetup? Setup) ResolvePack(string? cliPack, string? romArg, bool window)
 {
     var userDir = Axelay.Convert.PackSetup.DefaultUserPackDir;
     if (romArg == null)
@@ -636,23 +656,38 @@ static string? ResolvePack(string? cliPack, string? romArg)
         if (found != null)
         {
             var outdated = Axelay.Convert.PackSetup.OutdatedMessage(found);
-            if (outdated == null) return found;
+            if (outdated == null) return (found, null);
             Console.WriteLine(outdated);
-            if (!string.Equals(Path.GetFullPath(found), Path.GetFullPath(userDir), StringComparison.OrdinalIgnoreCase)) return null;
+            if (!string.Equals(Path.GetFullPath(found), Path.GetFullPath(userDir), StringComparison.OrdinalIgnoreCase)) return (null, null);
         }
         romArg = Environment.GetEnvironmentVariable("AXELAY_ROM");
         if (string.IsNullOrWhiteSpace(romArg))
         {
-            if (Console.IsInputRedirected) return null;
+            var folders = RomSearch.DefaultFolders();
+            var search = RomSearch.Find(folders);
+            if (search.Found != null) Console.WriteLine($"Found your ROM: {search.Found}");
+            if (window && (search.Found != null || Console.IsInputRedirected))
+                return (null, new FirstRunSetup(folders, RomSearch.Find, (rom, log) => BuildPack(rom, userDir, line => { Console.WriteLine(line); log(line); })));
+            romArg = search.Found;
+        }
+        if (string.IsNullOrWhiteSpace(romArg))
+        {
+            if (Console.IsInputRedirected) return (null, null);
             Console.WriteLine(found == null
                 ? "No asset pack found. The game builds one once from your own copy of Axelay (SNES, USA)."
                 : "The game will rebuild it from your own copy of Axelay (SNES, USA).");
+            Console.WriteLine("It looks for the ROM file in: " + string.Join(", ", RomSearch.DefaultFolders()));
             Console.Write("Path to the ROM file (.sfc/.smc, no header), or Enter to quit: ");
             romArg = Console.ReadLine()?.Trim().Trim('"');
-            if (string.IsNullOrEmpty(romArg)) return null;
+            if (string.IsNullOrEmpty(romArg)) return (null, null);
         }
     }
-    var rom = Axelay.Convert.PackSetup.LoadReferenceRom(romArg);
-    Axelay.Convert.PackSetup.Build(rom, userDir, Console.WriteLine, Axelay.Convert.BootRomFile.Load(null, romArg));
-    return userDir;
+    BuildPack(romArg, userDir, Console.WriteLine);
+    return (userDir, null);
+}
+
+static void BuildPack(string romPath, string packDir, Action<string> log)
+{
+    var rom = Axelay.Convert.PackSetup.LoadReferenceRom(romPath);
+    Axelay.Convert.PackSetup.Build(rom, packDir, log, Axelay.Convert.BootRomFile.Load(null, romPath));
 }

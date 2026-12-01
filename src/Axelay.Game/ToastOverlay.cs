@@ -48,6 +48,25 @@ public sealed class ToastOverlay(GraphicsDevice device) : IDisposable
             ", ..... ..... ..... ..... .##.. ..#.. .#...", "> #.... .#... ..#.. ...#. ..#.. .#... #....",
             "+ ..... ..#.. ..#.. ##### ..#.. ..#.. .....", "< ...#. ..#.. .#... #.... .#... ..#.. ...#.",
             "% ##..# ##.#. ...#. ..#.. .#... .#.## #..##",
+            // M17 step 2: lower case and the symbols of file paths, for the first-run screen (paths are case-sensitive on Linux)
+            "a ..... ..... .###. ....# .#### #...# .####", "b #.... #.... #.##. ##..# #...# #...# ####.",
+            "c ..... ..... .###. #.... #.... #...# .###.", "d ....# ....# .##.# #..## #...# #...# .####",
+            "e ..... ..... .###. #...# ##### #.... .###.", "f ..##. .#..# .#... ###.. .#... .#... .#...",
+            "g ..... ..... .#### #...# .#### ....# .###.", "h #.... #.... #.##. ##..# #...# #...# #...#",
+            "i ..#.. ..... .##.. ..#.. ..#.. ..#.. .###.", "j ...#. ..... ..##. ...#. ...#. #..#. .##..",
+            "k #.... #.... #..#. #.#.. ##... #.#.. #..#.", "l .##.. ..#.. ..#.. ..#.. ..#.. ..#.. .###.",
+            "m ..... ..... ##.#. #.#.# #.#.# #...# #...#", "n ..... ..... #.##. ##..# #...# #...# #...#",
+            "o ..... ..... .###. #...# #...# #...# .###.", "p ..... ..... ####. #...# ####. #.... #....",
+            "q ..... ..... .#### #...# .#### ....# ....#", "r ..... ..... #.##. ##..# #.... #.... #....",
+            "s ..... ..... .###. #.... .###. ....# ####.", "t .#... .#... ###.. .#... .#... .#..# ..##.",
+            "u ..... ..... #...# #...# #...# #..## .##.#", "v ..... ..... #...# #...# #...# .#.#. ..#..",
+            "w ..... ..... #...# #...# #.#.# #.#.# .#.#.", "x ..... ..... #...# .#.#. ..#.. .#.#. #...#",
+            "y ..... ..... #...# #...# .#### ....# .###.", "z ..... ..... ##### ...#. ..#.. .#... #####",
+            "\\ #.....#... .#... ..#.. ...#. ...#. ....#", "_ ..... ..... ..... ..... ..... ..... #####",
+            "~ ..... ..... .#... #.#.# ...#. ..... .....", "! ..#.. ..#.. ..#.. ..#.. ..#.. ..... ..#..",
+            "' ..#.. ..#.. .#... ..... ..... ..... .....", "? .###. #...# ....# ...#. ..#.. ..... ..#..",
+            "\" .#.#. .#.#. ..... ..... ..... ..... .....", "= ..... ..... ##### ..... ##### ..... .....",
+            "[ .###. .#... .#... .#... .#... .#... .###.", "] .###. ...#. ...#. ...#. ...#. ...#. .###.",
         ];
         var d = new Dictionary<char, string>();
         foreach (var line in g) d[line[0]] = line[2..].Replace(" ", "");
@@ -74,12 +93,17 @@ public sealed class ToastOverlay(GraphicsDevice device) : IDisposable
         _batch.End();
     }
 
-    /// <summary>True when the font draws <paramref name="ch"/> (after upper-casing); a space draws nothing and counts as drawable.</summary>
+    /// <summary>True when the font draws <paramref name="ch"/> (after upper-casing); a space draws nothing and counts as drawable.
+    /// (Lower case has its own glyphs since M17 step 2, used only by <see cref="DrawMenu"/> with <c>keepCase</c>.)</summary>
     public static bool CanDraw(char ch) => ch == ' ' || Font.ContainsKey(char.ToUpperInvariant(ch));
 
+    /// <summary>True when <see cref="DrawMenu"/> with <c>keepCase</c> draws <paramref name="ch"/> as it is (M17 step 2).</summary>
+    public static bool CanDrawKeepingCase(char ch) => ch == ' ' || Font.ContainsKey(ch);
+
     /// <summary>Draws a centred panel of <paramref name="rows"/> (the options menu, <see cref="OptionsMenu.Rows"/>), each in its
-    /// kind's colour: title gold, headings blue, the chosen item white, the others grey, the description pale green.</summary>
-    public void DrawMenu(IReadOnlyList<MenuRow> rows, int width, int height)
+    /// kind's colour: title gold, headings blue, the chosen item white, the others grey, the description pale green.
+    /// <paramref name="keepCase"/> draws lower case as lower case (the first-run screen's file paths) instead of upper-casing.</summary>
+    public void DrawMenu(IReadOnlyList<MenuRow> rows, int width, int height, bool keepCase = false)
     {
         int scale = Math.Max(2, height / 300), advance = 6 * scale, rowHeight = 11 * scale;
         int chars = rows.Max(r => r.Text.Length);
@@ -98,7 +122,7 @@ public sealed class ToastOverlay(GraphicsDevice device) : IDisposable
                 MenuRowKind.Description => new Color(170, 230, 170),
                 _ => new Color(190, 190, 190),
             };
-            foreach (char ch in rows[row].Text.ToUpperInvariant())
+            foreach (char ch in keepCase ? rows[row].Text : rows[row].Text.ToUpperInvariant())
             {
                 if (Font.TryGetValue(ch, out var glyph))
                     for (int i = 0; i < glyph.Length; i++)

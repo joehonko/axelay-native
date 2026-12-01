@@ -17,7 +17,7 @@ public class OptionsMenuTests
              MenuItemId.Mute, MenuItemId.Volume, MenuItemId.AudioFilter,
              MenuItemId.GameMode,
              MenuItemId.RebindControls, MenuItemId.ResetControls,
-             MenuItemId.Close],
+             MenuItemId.Close, MenuItemId.Quit],
             OptionsMenu.Items.Select(i => i.Id));
     }
 
@@ -47,7 +47,7 @@ public class OptionsMenuTests
     {
         var settings = new[] { new Settings(), new Settings { Fullscreen = true, Mute = true, Volume = 0.3f, Filter = DisplayFilter.Crt, AudioFilter = AudioFilter.Wide, GameMode = GameMode.New } };
         foreach (var s in settings)
-            foreach (var c in new[] { Ctx, new MenuContext(false, false) })
+            foreach (var c in new[] { Ctx, new MenuContext(false, false), new MenuContext(true, true, HasPad: true, QuitArmed: true) })
                 for (int sel = 0; sel < OptionsMenu.Items.Count; sel++)
                     foreach (var row in OptionsMenu.Rows(s, c, sel))
                         Assert.All(row.Text, ch => Assert.True(ToastOverlay.CanDraw(ch), $"'{ch}' in '{row.Text}'"));

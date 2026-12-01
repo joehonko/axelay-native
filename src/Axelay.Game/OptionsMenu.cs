@@ -7,7 +7,7 @@ public enum MenuItemId
     Mute, Volume, AudioFilter,
     GameMode,
     RebindControls, ResetControls,
-    Close,
+    Close, Quit,
 }
 
 /// <summary>One choosable line: its name and a one- or two-line description (what it does, its hotkey, when it applies).</summary>
@@ -24,7 +24,9 @@ public readonly record struct MenuRow(string Text, MenuRowKind Kind);
 /// <summary>What the values shown depend on besides the settings.</summary>
 /// <param name="HasAudio">A sound device is open.</param>
 /// <param name="CanChangeGameMode">The title or set-up screen is showing (the only place the game mode changes).</param>
-public readonly record struct MenuContext(bool HasAudio, bool CanChangeGameMode);
+/// <param name="HasPad">A pad is connected: the hint and the Enter items name pad buttons (M17 step 3).</param>
+/// <param name="QuitArmed">Quit was chosen once; the next choose quits.</param>
+public readonly record struct MenuContext(bool HasAudio, bool CanChangeGameMode, bool HasPad = false, bool QuitArmed = false);
 
 /// <summary>
 /// The F1 options menu's model (M9 step 6): sections with headings, the item order, each item's description and value text, and
@@ -35,6 +37,8 @@ public static class OptionsMenu
 {
     public const string Title = "Options";
     public const string Hint = "Up/Down choose  Left/Right change  F1 or Esc close";
+    /// <summary>The hint when a pad is connected (opened with Select and Start together; Start closes too).</summary>
+    public const string PadHint = "D-pad move and change  A choose  B close";
 
     public static readonly IReadOnlyList<MenuSection> Sections =
     [
@@ -60,12 +64,13 @@ public static class OptionsMenu
         ]),
         new("Controls",
         [
-            new(MenuItemId.RebindControls, "Rebind controls", ["Enter, then a key or pad button for each of", "the 12 buttons. Esc cancels. Hotkey F3."]),
-            new(MenuItemId.ResetControls, "Reset controls", ["Enter: keys and pad back to the defaults.", "Hotkey F4."]),
+            new(MenuItemId.RebindControls, "Rebind controls", ["Choose, then a key or pad button for each of", "the 12 buttons. D-pad skips, Esc cancels. F3."]),
+            new(MenuItemId.ResetControls, "Reset controls", ["Choose: keys and pad back to the defaults.", "Hotkey F4."]),
         ]),
         new("",
         [
-            new(MenuItemId.Close, "Close", ["Back to the game. F1 or Esc also close."]),
+            new(MenuItemId.Close, "Close", ["Back to the game. F1, Esc or pad B also close.", "Pad: Select and Start together open the menu."]),
+            new(MenuItemId.Quit, "Quit", ["Ends the program: choose it twice to confirm.", "Settings are already saved."]),
         ]),
     ];
 
@@ -109,8 +114,9 @@ public static class OptionsMenu
         MenuItemId.Volume => $"Volume: {(int)Math.Round(s.Volume * 100)}%",
         MenuItemId.AudioFilter => $"Audio filter: {AudioFilters.Label(s.AudioFilter)}",
         MenuItemId.GameMode => $"Game mode: {s.GameMode.ToString().ToLowerInvariant()}{(c.CanChangeGameMode ? "" : " (title or set-up only)")}",
-        MenuItemId.RebindControls => "Rebind controls: Enter",
-        MenuItemId.ResetControls => "Reset controls: Enter",
+        MenuItemId.RebindControls => $"Rebind controls: {(c.HasPad ? "A" : "Enter")}",
+        MenuItemId.ResetControls => $"Reset controls: {(c.HasPad ? "A" : "Enter")}",
+        MenuItemId.Quit => c.QuitArmed ? $"Quit: {(c.HasPad ? "A" : "Enter")} again to quit" : "Quit",
         _ => "Close",
     };
 
@@ -134,7 +140,7 @@ public static class OptionsMenu
         var description = Items[Math.Clamp(selected, 0, Items.Count - 1)].Description;
         for (int i = 0; i < 2; i++) rows.Add(new(i < description.Length ? description[i] : "", MenuRowKind.Description));
         rows.Add(new("", MenuRowKind.Blank));
-        rows.Add(new(Hint, MenuRowKind.Hint));
+        rows.Add(new(c.HasPad ? PadHint : Hint, MenuRowKind.Hint));
         return rows;
     }
 }

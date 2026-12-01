@@ -1,0 +1,23 @@
+Axelay Native - Linux build (64-bit AppImage, also for the Steam Deck)
+
+This build contains no game data. On first run it builds the game's data
+from your own copy of the Axelay (USA) SNES ROM:
+
+  1. Put your "Axelay (USA).sfc" (or .smc) next to the AppImage, or in
+     ~/Axelay, or in ~/.config/Axelay.
+  2. Make the AppImage executable (file properties, or chmod +x) and start it.
+  3. The game finds the ROM, checks it (SHA-1), writes the data to
+     ~/.config/Axelay/pack and starts. Later runs need no ROM.
+     If no ROM is found, the window says where to put it; put it there
+     and press A (or Enter) to check again.
+
+Controls (keyboard): arrows move, X fire, Z second fire, A/S change weapon,
+Enter pause. F1 menu, F3 rebind keys, F7 display filter, F11 fullscreen, Esc quit.
+Controls (pad): D-pad or stick moves, Start pauses; Select and Start together
+open the options menu (D-pad moves, A chooses, B closes; Quit is in the menu).
+
+Sound plays through PulseAudio or PipeWire (most desktops and the Steam Deck
+have it); without either the game plays silent.
+Settings are kept in ~/.config/Axelay/settings.json.
+Licences: LICENSE and THIRD-PARTY-NOTICES.md inside the AppImage
+(run it with --appimage-extract to see them), and on the project page.
