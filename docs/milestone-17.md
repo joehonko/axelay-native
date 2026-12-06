@@ -187,8 +187,8 @@ for step 5.
   menu's panel grew and shrank while moving between items.
 - **Fix (5b):** the panel is as wide as its longest line, and with a pad connected the shorter pad hint left the chosen item's
   description as the longest line. `OptionsMenu.Rows` pads the first description line to the longest description of any
-  item, so the width stays put. `OptionsMenuTests.TheSameWidthWhateverIsChosen` (keyboard and pad hint). Not yet in a public
-  release (v1.1 has the old behaviour).
+  item, so the width stays put. `OptionsMenuTests.TheSameWidthWhateverIsChosen` (keyboard and pad hint). Released as
+  **v1.1.1** (public `98d9c3d`, 2026-11-30, user's go-ahead).
 - Tests: 680 passing (Core 391, RomTools 93, Assets 12, Convert 29, Sound 16, Game 139), 3 probes skipped on purpose
   (sac1588 Game, sac1589 the others).
 - **Step 5 done.** The Steam Deck check itself is left open (no Deck for a while): handover notes "Carried into Milestone 18".
@@ -208,10 +208,10 @@ Done 2026-11-30 (decision 0009).
 - **Release:** `.github/workflows/release.yml` makes the Windows zip and the AppImage for every `v*` tag (the Linux publish
   runs on the Windows job because the shader compiler needs Windows). **v1.1** (on public `9317e0e`) has both files.
 - **Checked:** WSL (first run, sound a little delayed there), a Switch Pro pad on Windows (menu), and an Ubuntu 26.04.1 live
-  USB with the Switch Pro pad (everything, by the user). Not checked: a real Steam Deck; `docs/steam-deck.md` is written from
+  USB with the Switch Pro pad (everything, by the user). Steam Deck: reported working on a real Steam Deck by someone else (2026-12-01; not checked by the user, and which Deck model, 90 Hz and Smooth motion were not reported); `docs/steam-deck.md` is otherwise written from
   what is known.
 
 ## Next session starts here
 Milestone 17 is done. The next milestone is not chosen yet: ask the user (see `docs/handover-notes.md` "Carried into
-Milestone 18": the Steam Deck check when a Deck is available, a public release with the menu width fix, the older open items).
+Milestone 18": the older open items; the Steam Deck was reported working on 2026-12-01).
 Next free build folder: sac1590.

@@ -73,7 +73,9 @@ public sealed class PostFilter : IDisposable
             _crt2.CurrentTechnique = _crt2.Techniques["Crt2"];
             _crt2.Parameters["HalTex"].SetValue(glow);
             _device.SamplerStates[1] = SamplerState.LinearClamp;
-            _crt2.Parameters["HalAmount"].SetValue(heavy ? 0.30f : 0.18f);
+            _crt2.Parameters["HalAmount"].SetValue(heavy ? HeavyGlow : LightGlow);
+            _flickerPhase = 1f - _flickerPhase;
+            _crt2.Parameters["Flicker"].SetValue(heavy ? _flickerPhase : -1f);
             _crt2.Parameters["Heavy"].SetValue(heavy ? 1f : 0f);
             _crt2.Parameters["SrcSize"].SetValue(new Vector2(width, height));
             _crt2.Parameters["OutSize"].SetValue(new Vector2(area.Width, area.Height));
@@ -115,6 +117,9 @@ public sealed class PostFilter : IDisposable
     // what is left of the last one. What is left depends on the time since the last draw, so it looks the same at any frame rate.
     // Starts from black whenever the heavy filter was not on for the previous draw.
     public const float DecayPerSixtieth = 0.45f;
+    /// <summary>How much of the blurred glow is added back (M19: heavy is clearly stronger than light).</summary>
+    public const float LightGlow = 0.18f, HeavyGlow = 0.50f;
+    private float _flickerPhase;   // heavy: which rows (even or odd) are a touch dimmer this draw; flips each draw
     private RenderTarget2D? _histA, _histB;
     private bool _persisting;
     private readonly System.Diagnostics.Stopwatch _clock = new();

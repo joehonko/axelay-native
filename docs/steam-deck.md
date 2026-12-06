@@ -4,7 +4,7 @@ The Linux build (`Axelay-Native-x86_64.AppImage`, under **Releases** on the repo
 It contains no game data: on first run it builds the data from your own Axelay (USA) SNES ROM, as on Windows.
 
 **Status:** written from what is known (the AppImage tried on a Linux PC and in WSL, the pad menu tried with a Switch Pro pad).
-Not yet tried on a real Deck; corrections welcome.
+Reported working on a real Deck; corrections welcome.
 
 ## Install (once, in Desktop Mode)
 1. Hold the power button and choose **Switch to Desktop**.

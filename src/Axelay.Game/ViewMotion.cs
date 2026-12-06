@@ -81,13 +81,14 @@ public sealed class ViewMotion
     /// </summary>
     public static ViewMotion Build(StageFrameView? older, StageFrameView? previous, StageFrameView newest, double fraction)
     {
-        if (previous is not { } prev || fraction >= 1 || KindOf(prev) != KindOf(newest)) return None;
+        if (previous is not { } prev || KindOf(prev) != KindOf(newest)) return None;
+        if (fraction >= 1) return HeldMode7(older, prev, newest);
         float keep = (float)(1 - Math.Clamp(fraction, 0, 1));
         var sprites = SpriteOffsets(older is { } o && KindOf(o) == KindOf(newest) ? o : null, prev, newest, keep);
         var motion = KindOf(newest) switch
         {
             Kind.Top => Top(prev, newest, keep),
-            Kind.Side => Side(prev.Side!, newest.Side!, keep),
+            Kind.Side => Side(prev.Side!, newest.Side!, keep, older is { } os && KindOf(os) == Kind.Side ? os.Side : null),
             _ => Flooded(prev.Side!, newest.Side!, keep),
         };
         return motion is null ? new ViewMotion { Sprites = sprites } : CopyWith(motion, sprites);
@@ -137,7 +138,7 @@ public sealed class ViewMotion
     }
 
     // side view (stages 2 and 6): the scrolls, the band's, the stars, stage 6's wave (its maps wrap at 512), the column offsets, mode 7
-    private static ViewMotion? Side(SideViewFrame p, SideViewFrame n, float keep)
+    private static ViewMotion? Side(SideViewFrame p, SideViewFrame n, float keep, SideViewFrame? o = null)
     {
         if ((p.Six == null) != (n.Six == null) || (p.Stars == null) != (n.Stars == null) || p.ArenaScreen != n.ArenaScreen) return null;
         double wrap = n.Six != null ? 512 : Word;
@@ -157,19 +158,37 @@ public sealed class ViewMotion
             Stars = n.Six != null ? Table(p.Six!.Stars, n.Six.Stars, v => v, 256, keep) : Table(p.Stars, n.Stars, v => v, 256, keep),
             Wave = Table(p.Six?.Bg1Wave, n.Six?.Bg1Wave, v => v & 0x3FF, 512, keep),
             Columns = columns,
-            Mode7 = Mode7Offsets(p.Mode7, n.Mode7, keep),
+            Mode7 = Mode7Offsets(p.Mode7, n.Mode7, keep, o?.Mode7),
         };
     }
 
-    private static Mode7Motion Mode7Offsets(Mode7View? p, Mode7View? n, float keep)
+    /// <summary>The boss moves its mode-7 scroll and centre only every other step (hold, jump, hold, jump), so blending the last two
+    /// steps alone stands still half the time. With the older step known, these four values follow the average of two steps
+    /// instead (half a step behind, a straight ramp): offset = (previous - newest) / 2 + (older - newest) / 2 x keep. Without it, the plain blend.</summary>
+    private static Mode7Motion Mode7Offsets(Mode7View? p, Mode7View? n, float keep, Mode7View? o = null)
     {
         if (p == null || n == null || p.Split != n.Split) return default;
         var (a, b) = (p.Matrix, n.Matrix);
         if (Math.Abs(a.A - b.A) > MatrixJump || Math.Abs(a.B - b.B) > MatrixJump || Math.Abs(a.C - b.C) > MatrixJump || Math.Abs(a.D - b.D) > MatrixJump) return default;
-        float Whole(int pv, int nv) => Math.Abs(pv - nv) > LayerJump ? float.NaN : (pv - nv) * keep;
+        bool smooth = o != null && o.Split == n.Split;
+        float Whole(int pv, int nv, int ov)
+        {
+            if (Math.Abs(pv - nv) > LayerJump) return float.NaN;
+            if (!smooth) return (pv - nv) * keep;
+            return Math.Abs(ov - nv) > LayerJump ? float.NaN : (pv - nv) / 2f + (ov - nv) / 2f * keep;
+        }
         var m = new Mode7Motion((a.A - b.A) * keep, (a.B - b.B) * keep, (a.C - b.C) * keep, (a.D - b.D) * keep,
-            Whole(p.CentreX, n.CentreX), Whole(p.CentreY, n.CentreY), Whole(p.ScrollX, n.ScrollX), Whole(p.ScrollY, n.ScrollY));
+            Whole(p.CentreX, n.CentreX, o?.CentreX ?? 0), Whole(p.CentreY, n.CentreY, o?.CentreY ?? 0),
+            Whole(p.ScrollX, n.ScrollX, o?.ScrollX ?? 0), Whole(p.ScrollY, n.ScrollY, o?.ScrollY ?? 0));
         return float.IsNaN(m.CentreX + m.CentreY + m.ScrollX + m.ScrollY) ? default : m;
+    }
+
+    /// <summary>At the end of a step (fraction 1) only the mode-7 scroll still lags by half a step, see <see cref="Mode7Offsets"/>.</summary>
+    private static ViewMotion HeldMode7(StageFrameView? older, StageFrameView prev, StageFrameView newest)
+    {
+        if (KindOf(newest) != Kind.Side || older is not { } o || KindOf(o) != Kind.Side) return None;
+        var m = Mode7Offsets(prev.Side!.Mode7, newest.Side!.Mode7, 0, o.Side!.Mode7);
+        return m.IsZero ? None : new ViewMotion { Mode7 = m };
     }
 
     /// <summary>How far the mode-7 map position at screen x 0 of <paramref name="line"/> moves with the offsets, in 1/256 pixels

@@ -62,6 +62,13 @@ public class SettingsTests
     }
 
     [Fact]
+    public void HeavyCrtGlowIsClearlyStrongerThanLight()
+    {
+        Assert.Equal(0.18f, PostFilter.LightGlow);   // light stays as M11 made it
+        Assert.True(PostFilter.HeavyGlow >= 2f * PostFilter.LightGlow);
+    }
+
+    [Fact]
     public void PhosphorDecayDependsOnTimeNotDraws()
     {
         Assert.Equal(PostFilter.DecayPerSixtieth, PostFilter.DecayAfter(1 / 60.0988), 3);

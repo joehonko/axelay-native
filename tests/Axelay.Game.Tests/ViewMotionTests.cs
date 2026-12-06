@@ -86,6 +86,26 @@ public class ViewMotionTests
     }
 
     [Fact]
+    public void Mode7ScrollMovingEveryOtherStepRampsSmoothly()
+    {
+        // M18: the boss's scroll goes 16,16,17,17,18,18 (hold, jump): positions drawn must rise evenly, never stand still
+        var map = new byte[128 * 128];
+        var at = (int s) => Side(0, 0, new Mode7View(new Mode7Matrix(256, 0, 0, 256), 128, 128, s, 0, map, 0, 40));
+        var drawn = new List<double>();
+        int[] steps = [16, 16, 17, 17, 18, 18, 19];
+        for (int i = 2; i < steps.Length; i++)
+            foreach (var f in new[] { 0.0, 0.5, 1.0 })
+            {
+                var m = ViewMotion.Build(at(steps[i - 2]), at(steps[i - 1]), at(steps[i]), f).Mode7;
+                drawn.Add(steps[i] + m.ScrollX);
+            }
+        for (int i = 1; i < drawn.Count; i++) Assert.True(drawn[i] >= drawn[i - 1], $"{i}: {drawn[i - 1]} -> {drawn[i]}");
+        Assert.True(drawn[^1] - drawn[0] > 1.5);
+        // with no older view the plain blend stays
+        Assert.Equal(-1.5f, ViewMotion.Build(null, at(0), at(3), 0.5).Mode7.ScrollX);
+    }
+
+    [Fact]
     public void SpritesMatchByOwner()
     {
         var prev = Top(0, 0, 0, 0, (new OamEntry(100, 100, 0, true), Ship), (new OamEntry(50, 60, 0, false), Enemy));

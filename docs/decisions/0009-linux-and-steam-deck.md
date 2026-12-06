@@ -27,5 +27,5 @@ options menu and quitting needed a keyboard. Steam's Game Mode has neither a con
 ## Consequences
 - Linux players need an x86_64 system with a current glibc. ARM Linux is not built.
 - The Linux build was checked in WSL and on an Ubuntu 26.04.1 live USB with a Switch Pro pad (everything worked after one menu
-  fix). The Steam Deck itself was not checked: open item until a Deck is available.
+  fix). The Steam Deck: reported working on a real Steam Deck by someone else (2026-12-01; not checked by the user, and which Deck model, 90 Hz and Smooth motion were not reported).
 - Settings and the pack live in `~/.config/Axelay` on Linux, the same files as `%AppData%/Axelay` on Windows.
