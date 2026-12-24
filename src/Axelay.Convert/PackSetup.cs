@@ -37,6 +37,11 @@ public static class PackSetup
         catch (IOException) { return null; }
     }
 
+    /// <summary>True for what loading a damaged or incomplete pack throws: files missing or unreadable, broken JSON, wrong or missing contents.</summary>
+    public static bool IsPackFault(Exception e) =>
+        e is OutdatedPackException or InvalidDataException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException
+            or FormatException or KeyNotFoundException or ArgumentException or NullReferenceException or IndexOutOfRangeException;
+
     /// <summary>Loads the ROM and refuses anything but the reference version (USA, no copier header).</summary>
     public static SnesRom LoadReferenceRom(string romPath)
     {
