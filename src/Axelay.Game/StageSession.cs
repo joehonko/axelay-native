@@ -253,7 +253,8 @@ public sealed class StageSession
             run.EnemyTileFrame = carry.EnemyTileFrame;
         }
         start.Progress.Start(run);
-        if (carry == null && (HoldLives || StartLives != null)) { run.Ship.Lives = FirstLives; run.Ship.DrawLives(); }
+        if (carry == null && !start.Demo && (HoldLives || StartLives != null))   // not in a demo: its recording needs the original's lives (the rank counts them)
+            { run.Ship.Lives = FirstLives; run.Ship.DrawLives(); }
         _sideHistory.Clear();
         StageVersion++;
         return run;
