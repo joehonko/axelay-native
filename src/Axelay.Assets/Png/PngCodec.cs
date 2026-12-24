@@ -12,6 +12,9 @@ public static class PngCodec
 {
     private static readonly byte[] Signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
+    /// <summary>Largest picture read (8192 x 4096): far above any pack sheet, and the size arithmetic stays inside an int.</summary>
+    public const int MaxPixels = 1 << 25;
+
     public static void Save(string path, PngImage image) => File.WriteAllBytes(path, Encode(image));
 
     public static PngImage Load(string path) => Decode(File.ReadAllBytes(path));
@@ -125,6 +128,7 @@ public static class PngCodec
         }
         if (colorType < 0) throw new FormatException("PNG has no IHDR.");
         if (width <= 0 || height <= 0) throw new FormatException("PNG has no size.");
+        if ((long)width * height > MaxPixels) throw new FormatException($"PNG of {width} x {height} pixels is too large.");
 
         int channels = colorType switch
         {
