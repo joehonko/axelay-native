@@ -94,6 +94,7 @@ public sealed partial class Weapons
         Sounds.Add(0x0F);   // $02:9580, before the beams are made
         var data = _tables.WindLaser ?? throw new NotSupportedException("the wind laser's path table ($13:8000) is not in the pack");
         int path = ((ushort)input.Word & 0x0300) >> 8;
+        if (path == 3) path = 0;   // Left and Right together (a keyboard can, the console's pad cannot): path 3 + 9 is past the table's 12
         int[] slots = [4, 6, 9, 11, 12, 14, 17, 19];
         for (int k = 0; k < slots.Length; k++)
         {
