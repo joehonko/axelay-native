@@ -68,8 +68,8 @@ public sealed class StageRun
         {
             _stageIndex = value;
             if (Ground != null) Ground.BlankPastTop = value == 2;
-            if (value == 2 && !SideView && Types3 == null && Enemies.Tables != null) Types3 = new Stage3Types(Enemies);   // stage 3 (M5 step 12)
-            if (value == 4 && !SideView && Types5 == null && Enemies.Tables != null) Types5 = new Stage5Types(Enemies);   // stage 5 (M5 step 12z)
+            if (value == 2 && !SideView && Types3 == null && Enemies.Data.Tables != null) Types3 = new Stage3Types(Enemies);   // stage 3 (M5 step 12)
+            if (value == 4 && !SideView && Types5 == null && Enemies.Data.Tables != null) Types5 = new Stage5Types(Enemies);   // stage 5 (M5 step 12z)
         }
     }
     private int _stageIndex;
