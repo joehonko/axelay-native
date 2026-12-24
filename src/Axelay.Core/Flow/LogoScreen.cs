@@ -43,10 +43,12 @@ public sealed class LogoScreen(IReadOnlyList<ushort>? palette = null, IReadOnlyL
     public ushort Bg2H { get; private set; }
     public int Brightness { get; private set; }
 
-    /// <summary>Mode 0 sub-state 0 ($00:9E45): $0E60 and $0E62 cleared ($0E64 is left as it was).</summary>
+    /// <summary>Mode 0 sub-state 0 ($00:9E45): $0E60 and $0E62 cleared. $0E64 is not cleared there, but every way back to the logo clears the work
+    /// RAM first ($00:A824, $00:AB78), so it is 0 here too: a logo skipped in state 6 left up to 10, and the next one's frame number ran past the four.</summary>
     public void Reset()
     {
         State = 0;
+        Count64 = 0;
         Done = false;
         _frame = -1;
         _hdma = 0;
