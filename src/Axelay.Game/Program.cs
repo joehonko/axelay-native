@@ -133,7 +133,7 @@ Axelay.Core.Flow.GameMode? modeOverride = null;
 int modeAt = rest.IndexOf("--mode");
 if (modeAt >= 0)
 {
-    if (modeAt + 1 >= rest.Count || !Enum.TryParse<Axelay.Core.Flow.GameMode>(rest[modeAt + 1], true, out var gm))
+    if (modeAt + 1 >= rest.Count || !Enum.TryParse<Axelay.Core.Flow.GameMode>(rest[modeAt + 1], true, out var gm) || !Enum.IsDefined(gm))
     {
         Console.Error.WriteLine("--mode needs classic or new");
         return 1;
