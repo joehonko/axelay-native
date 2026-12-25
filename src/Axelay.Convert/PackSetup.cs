@@ -37,6 +37,14 @@ public static class PackSetup
         catch (IOException) { return null; }
     }
 
+    /// <summary>Why the pack cannot be played (its manifest or a file is missing or broken, or its format is another version's), or null.
+    /// Checked before the game starts, since a stage's files are otherwise only read when the stage begins.</summary>
+    public static string? Damage(string packDir)
+    {
+        try { return PackValidator.FirstUnreadable(Pack.Load(packDir)); }
+        catch (Exception e) { return e.Message; }
+    }
+
     /// <summary>True when loading the pack in <paramref name="packDir"/> failed because the pack is damaged or incomplete: files missing or
     /// unreadable, broken JSON, wrong contents. Any other exception counts only when the validator finds fault with the pack, so a
     /// mistake in the program is not blamed on it.</summary>

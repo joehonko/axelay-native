@@ -15,7 +15,7 @@ public class FirstRunSetupTests
         public int Searches, Builds;
         public TaskCompletionSource? Gate;   // set: the build waits until it is completed
 
-        public FirstRunSetup Setup() => new(Folders,
+        public FirstRunSetup Setup(string? damage = null) => new(Folders,
             _ => { Searches++; return new RomSearchResult(Rom, Rejected); },
             (rom, log) =>
             {
@@ -25,7 +25,7 @@ public class FirstRunSetupTests
                 if (Fail != null) throw Fail;
                 log("Pack ready");
             },
-            action => Gate == null ? RunNow(action) : Task.Run(action));
+            action => Gate == null ? RunNow(action) : Task.Run(action), damage);
 
         private static Task RunNow(Action action)
         {
@@ -119,6 +119,49 @@ public class FirstRunSetupTests
         s.Poll(3);
         Assert.Equal(FirstRunSetup.Phase.Ready, s.State);
         Assert.Equal(2, fake.Builds);
+    }
+
+    [Fact]
+    public void ADamagedPackIsBuiltAgainOnlyWhenAsked()
+    {
+        var fake = new Fake { Rom = "/r/axelay.sfc" };
+        var s = fake.Setup("stages/stage3/stage.json is missing.");
+        s.Begin(0);
+        s.Poll(1);
+        Assert.Equal(FirstRunSetup.Phase.Damaged, s.State);
+        Assert.Equal((0, 0), (fake.Searches, fake.Builds));   // the old pack is not touched yet
+        Assert.Contains("stages/stage3/stage.json is missing.", Screen(s));
+        Assert.Contains("Enter: build again", Screen(s));
+        Assert.Contains("A: build again", Screen(s, pad: true));
+        Assert.Contains("B: quit", Screen(s, pad: true));
+        Assert.DoesNotContain("FIRST RUN", Screen(s));
+        foreach (var row in s.Rows(0, false))
+        {
+            Assert.True(row.Text.Length <= FirstRunSetup.Columns, row.Text);
+            Assert.All(row.Text, ch => Assert.True(ToastOverlay.CanDrawKeepingCase(ch), $"'{ch}' in {row.Text}"));
+        }
+        s.CheckAgain(2);
+        s.Poll(3);
+        Assert.Equal(FirstRunSetup.Phase.Ready, s.State);
+        Assert.Equal(1, fake.Builds);
+    }
+
+    [Fact]
+    public void ADamagedPackWithoutARomSaysWhereToPutIt()
+    {
+        var s = new Fake().Setup("manifest.json is empty.");
+        s.Begin(0);
+        s.CheckAgain(1);
+        Assert.Equal(FirstRunSetup.Phase.NeedRom, s.State);
+        foreach (var folder in Folders) Assert.Contains(folder, Screen(s));
+    }
+
+    [Fact]
+    public void AFirstRunLooksForTheRomAtOnce()
+    {
+        var fake = new Fake { Rom = "/r/axelay.sfc" };
+        fake.Setup().Begin(0);
+        Assert.Equal(1, fake.Builds);
     }
 
     [Fact]

@@ -8,6 +8,27 @@ namespace Axelay.Assets.Pack;
 /// </summary>
 public static class PackValidator
 {
+    /// <summary>A quick check before play: the first listed file that is missing, or that differs from the manifest and cannot be read any
+    /// more (cut short, say); null when there is none. A changed file that still reads is fine (an edited pack).</summary>
+    public static string? FirstUnreadable(Pack pack)
+    {
+        foreach (var (file, sha) in pack.Manifest.Files)
+        {
+            var path = pack.FullPath(file);
+            if (!File.Exists(path)) return $"{file} is missing.";
+            var bytes = File.ReadAllBytes(path);
+            if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).Equals(sha, StringComparison.OrdinalIgnoreCase)) continue;
+            try
+            {
+                if (bytes.Length == 0) throw new InvalidDataException();
+                if (file.EndsWith(".png")) PngCodec.Decode(bytes);
+                else if (file.EndsWith(".json")) using (System.Text.Json.JsonDocument.Parse(File.ReadAllText(path))) { }
+            }
+            catch (Exception) { return $"{file} cannot be read."; }
+        }
+        return null;
+    }
+
     public static IReadOnlyList<string> Validate(string root)
     {
         var problems = new List<string>();

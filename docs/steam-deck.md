@@ -56,3 +56,6 @@ Sound plays through the Deck's PipeWire (its PulseAudio layer), with no setup.
 Download the new AppImage and replace the old one (keep the same name, or point the Steam entry at the new file). The game
 data in `~/.config/Axelay/pack` is kept. Leave the ROM in `~/Axelay`: if a later version needs the data built again, the
 first-run screen finds it there.
+
+## If the game data is damaged
+The game says so on its first screen and offers to build the data again: press A (B quits). It needs the ROM in `~/Axelay`. Settings are kept.

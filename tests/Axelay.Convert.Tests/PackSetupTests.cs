@@ -119,6 +119,31 @@ public sealed class PackSetupTests : IDisposable
     }
 
     [Fact]
+    public void DamageNamesMissingAndBrokenFilesButAllowsEditedOnes()
+    {
+        var dir = Path.Combine(_root, "damage");
+        var w = new Axelay.Assets.Pack.PackWriter(dir);
+        w.WriteJson("later.json", new { a = 1 });
+        w.WriteBytes("art.png", Axelay.Assets.Png.PngCodec.Encode(Axelay.Assets.Png.PngImage.CreateIndexed(1, 1, [0], [0])));
+        w.Finish("test", "0000");
+        string json = Path.Combine(dir, "later.json"), png = Path.Combine(dir, "art.png");
+        Assert.Null(PackSetup.Damage(dir));
+        File.WriteAllText(json, "{ \"a\": 2 }");   // edited by the player: still reads
+        Assert.Null(PackSetup.Damage(dir));
+        File.WriteAllText(json, "{ \"a\": ");
+        Assert.StartsWith("later.json", PackSetup.Damage(dir));
+        File.WriteAllText(json, "");
+        Assert.Equal("later.json cannot be read.", PackSetup.Damage(dir));
+        File.Delete(json);
+        Assert.Equal("later.json is missing.", PackSetup.Damage(dir));
+        File.WriteAllText(json, "{}");
+        File.WriteAllBytes(png, File.ReadAllBytes(png)[..20]);
+        Assert.StartsWith("art.png", PackSetup.Damage(dir));
+        File.WriteAllText(Path.Combine(dir, "manifest.json"), "{");
+        Assert.NotNull(PackSetup.Damage(dir));
+    }
+
+    [Fact]
     public void OnlyAFaultyPackIsBlamedForAnUnclearError()
     {
         var good = Path.Combine(_root, "good");

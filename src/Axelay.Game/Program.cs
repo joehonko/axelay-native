@@ -283,12 +283,7 @@ if (endingShot != null && packDir != null)
     MenuShots.EndingSteps(Pack.Load(packDir), endingLevel ?? 1, int.Parse(endingShot[0]), endingShot[1]);
     return 0;
 }
-if (firstRun != null)
-{
-    using var setupGame = new GameHost(firstRun, () => MakeSession(Axelay.Convert.PackSetup.DefaultUserPackDir), mute) { ModeOverride = modeOverride, Dev = dev };
-    setupGame.Run();
-    return 0;
-}
+if (firstRun != null) return RunSetup(firstRun);
 if (packDir == null || !File.Exists(Path.Combine(packDir, "manifest.json")))
 {
     Console.Error.WriteLine("No pack found. Usage: Axelay.Game [pack folder] [--rom <Axelay (USA).sfc>]");
@@ -314,8 +309,9 @@ StageSession session;
 try { session = MakeSession(packDir); }
 catch (Exception e) when (Axelay.Convert.PackSetup.IsPackFault(e, packDir))
 {
-    // a pack that is found but damaged or incomplete: a message, not a stack trace
+    // a pack that is found but damaged or incomplete: the window offers to build the player's own again; else a message, not a stack trace
     Console.Error.WriteLine($"The asset pack in {packDir} is damaged: {e.Message}");
+    if (plainRun && IsUserPack(packDir)) return RunSetup(NewSetup(RomSearch.DefaultFolders(), e.Message));
     Console.Error.WriteLine("To build a new one from your ROM, run the game once with --rom <Axelay (USA).sfc>.");
     return 1;
 }
@@ -339,6 +335,14 @@ if (shot != null && nativeSize != null) shot = shot with { NativeSize = nativeSi
 using var game = new GameHost(session, shot, mute) { ModeOverride = modeOverride, Dev = dev };
 game.Run();
 return 0;
+
+// the first-run (or damaged pack) screen, then the game from the new pack
+int RunSetup(FirstRunSetup setup)
+{
+    using var setupGame = new GameHost(setup, () => MakeSession(Axelay.Convert.PackSetup.DefaultUserPackDir), mute) { ModeOverride = modeOverride, Dev = dev };
+    setupGame.Run();
+    return 0;
+}
 
 // the game session from the pack and the command line's choices (also made by the window after a first-run build, M17 step 2)
 StageSession MakeSession(string dir)
@@ -663,10 +667,15 @@ static (string? Pack, FirstRunSetup? Setup) ResolvePack(string? cliPack, string?
         var found = Axelay.Convert.PackSetup.Resolve(cliPack, userDir, FindBasePack());
         if (found != null)
         {
+            if (window && IsUserPack(found) && Axelay.Convert.PackSetup.Damage(found) is { } damage)
+            {
+                Console.Error.WriteLine($"The asset pack in {found} is damaged: {damage}");
+                return (null, NewSetup(RomSearch.DefaultFolders(), damage));
+            }
             var outdated = Axelay.Convert.PackSetup.OutdatedMessage(found);
             if (outdated == null) return (found, null);
             Console.WriteLine(outdated);
-            if (!string.Equals(Path.GetFullPath(found), Path.GetFullPath(userDir), StringComparison.OrdinalIgnoreCase)) return (null, null);
+            if (!IsUserPack(found)) return (null, null);
         }
         romArg = Environment.GetEnvironmentVariable("AXELAY_ROM");
         if (string.IsNullOrWhiteSpace(romArg))
@@ -675,7 +684,7 @@ static (string? Pack, FirstRunSetup? Setup) ResolvePack(string? cliPack, string?
             var search = RomSearch.Find(folders);
             if (search.Found != null) Console.WriteLine($"Found your ROM: {search.Found}");
             if (window && (search.Found != null || Console.IsInputRedirected))
-                return (null, new FirstRunSetup(folders, RomSearch.Find, (rom, log) => BuildPack(rom, userDir, line => { Console.WriteLine(line); log(line); })));
+                return (null, NewSetup(folders));
             romArg = search.Found;
         }
         if (string.IsNullOrWhiteSpace(romArg))
@@ -693,6 +702,13 @@ static (string? Pack, FirstRunSetup? Setup) ResolvePack(string? cliPack, string?
     BuildPack(romArg, userDir, Console.WriteLine);
     return (userDir, null);
 }
+
+// only the player's own pack is ever built again; a pack given as a folder is left alone
+static bool IsUserPack(string dir) =>
+    string.Equals(Path.GetFullPath(dir), Path.GetFullPath(Axelay.Convert.PackSetup.DefaultUserPackDir), StringComparison.OrdinalIgnoreCase);
+
+static FirstRunSetup NewSetup(IReadOnlyList<string> folders, string? damage = null) => new(folders, RomSearch.Find,
+    (rom, log) => BuildPack(rom, Axelay.Convert.PackSetup.DefaultUserPackDir, line => { Console.WriteLine(line); log(line); }), damage: damage);
 
 static void BuildPack(string romPath, string packDir, Action<string> log)
 {

@@ -4,11 +4,12 @@ namespace Axelay.Game;
 /// The first-run screen in the game window (M17 step 2), for when there is no pack and no console to ask on: it says where to
 /// put the ROM ("check again" and "quit" on pad and keys), builds the pack from a ROM it finds on a background thread, and
 /// shows the build's progress and result. Framework-free: <see cref="GameHost"/> feeds it the buttons and draws
-/// <see cref="Rows"/> with the options menu's font.
+/// <see cref="Rows"/> with the options menu's font. Also for a pack that is there but damaged: it says so, and builds a new one
+/// only when the player asks, since that replaces the old one.
 /// </summary>
 public sealed class FirstRunSetup
 {
-    public enum Phase { NeedRom, Building, Ready, Failed }
+    public enum Phase { Damaged, NeedRom, Building, Ready, Failed }
 
     /// <summary>Characters per row on the screen; longer lines (paths, error messages) wrap.</summary>
     public const int Columns = 56;
@@ -20,6 +21,7 @@ public sealed class FirstRunSetup
     private readonly Func<IReadOnlyList<string>, RomSearchResult> _search;
     private readonly Action<string, Action<string>> _build;
     private readonly Func<Action, Task> _run;
+    private readonly string? _damage;
     private readonly object _lock = new();
     private readonly List<string> _log = [];
     private Task? _task;
@@ -30,13 +32,16 @@ public sealed class FirstRunSetup
     /// <param name="search">The ROM search (<see cref="RomSearch.Find"/>).</param>
     /// <param name="build">Builds the pack from the ROM at the given path, reporting progress lines; throws on failure.</param>
     /// <param name="run">Runs the build (default: on a background thread; tests run it at once).</param>
+    /// <param name="damage">What is wrong with the pack that is there (null: there is none, a first run).</param>
     public FirstRunSetup(IReadOnlyList<string> folders, Func<IReadOnlyList<string>, RomSearchResult> search,
-        Action<string, Action<string>> build, Func<Action, Task>? run = null)
+        Action<string, Action<string>> build, Func<Action, Task>? run = null, string? damage = null)
     {
         _folders = folders;
         _search = search;
         _build = build;
         _run = run ?? Task.Run;
+        _damage = damage;
+        if (damage != null) State = Phase.Damaged;
     }
 
     public Phase State { get; private set; } = Phase.NeedRom;
@@ -50,7 +55,13 @@ public sealed class FirstRunSetup
     /// <summary>True once the "pack ready" result has been shown long enough: the host starts the game.</summary>
     public bool Finished(double now) => State == Phase.Ready && _readyAt >= 0 && now - _readyAt >= ReadySeconds;
 
-    /// <summary>Looks for the ROM again (the "check again" button, and once at the start); a ROM found starts the build.</summary>
+    /// <summary>Once, when the window opens: a first run looks for the ROM at once; a damaged pack waits for the player.</summary>
+    public void Begin(double now)
+    {
+        if (State != Phase.Damaged) CheckAgain(now);
+    }
+
+    /// <summary>Looks for the ROM again (the "check again" button, "build again" for a damaged pack, and once at a first run's start); a ROM found starts the build.</summary>
     public void CheckAgain(double now)
     {
         if (State is Phase.Building or Phase.Ready) return;
@@ -85,7 +96,7 @@ public sealed class FirstRunSetup
     /// <summary>The screen's rows for <see cref="ToastOverlay.DrawMenu"/>.</summary>
     public IReadOnlyList<MenuRow> Rows(double now, bool pad)
     {
-        var rows = new List<MenuRow> { new("AXELAY - FIRST RUN", MenuRowKind.Title), new("", MenuRowKind.Blank) };
+        var rows = new List<MenuRow> { new(_damage == null ? "AXELAY - FIRST RUN" : "AXELAY - GAME DATA", MenuRowKind.Title), new("", MenuRowKind.Blank) };
         void Text(string text, MenuRowKind kind)
         {
             foreach (var line in Wrap(text, Columns)) rows.Add(new(line, kind));
@@ -93,6 +104,14 @@ public sealed class FirstRunSetup
         string again = pad ? "A: check again" : "Enter: check again", quit = pad ? "B: quit" : "Esc: quit";
         switch (State)
         {
+            case Phase.Damaged:
+                Text("The game's data (the pack built from your ROM) is damaged or does not fit this version:", MenuRowKind.Item);
+                Text(_damage!, MenuRowKind.Description);
+                rows.Add(new("", MenuRowKind.Blank));
+                Text("The game can build it again from your ROM. This replaces the old data. Settings are kept.", MenuRowKind.Item);
+                rows.Add(new("", MenuRowKind.Blank));
+                rows.Add(new($"{(pad ? "A" : "Enter")}: build again    {quit}", MenuRowKind.Hint));
+                break;
             case Phase.NeedRom:
                 Text("The game builds its data once from your own copy of Axelay (SNES, USA). No ROM was found.", MenuRowKind.Item);
                 rows.Add(new("", MenuRowKind.Blank));

@@ -38,6 +38,7 @@ dotnet src/Axelay.Game/bin/Release/net10.0/Axelay.Game.dll --rom "path/to/Axelay
 - With `--rom <file>` (or the `AXELAY_ROM` environment variable, or by typing the path when asked) the game builds the pack, checks
   it, and starts. If you start it without a pack and without a ROM, it asks for the ROM on the console.
 - `--rom` always rebuilds the pack. A failed build leaves nothing behind.
+- If the pack in your user folder is damaged, the game says so in its window and offers to build it again from your ROM.
 - The 64-byte sound-chip boot ROM the converter also needs ships in `tools/boot-rom/` (see `THIRD-PARTY-NOTICES.md`); you can supply
   your own dump with `--spc-boot <file>`.
 - A pack can also be given as a folder argument; the lookup order is: that folder, `%AppData%/Axelay/pack`, `assets/base` next to the code.

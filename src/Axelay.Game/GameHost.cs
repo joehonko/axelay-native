@@ -96,7 +96,7 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
 
     protected override void Initialize()
     {
-        if (_setup != null) _setup.CheckAgain(_clock.Elapsed.TotalSeconds);
+        if (_setup != null) _setup.Begin(_clock.Elapsed.TotalSeconds);
         else PrepareSession();
         base.Initialize();
     }
@@ -127,7 +127,7 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
         _setupPad = pad.IsConnected;
         setup.Poll(now);
         _pacer.Reset();
-        Window.Title = "Axelay - first run";
+        Window.Title = "Axelay - setup";
         if (!setup.Finished(now)) return;
         _session = _startGame!();
         _setup = null;
