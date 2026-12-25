@@ -80,6 +80,7 @@ public sealed record Settings
     {
         WindowScale = Math.Clamp(WindowScale, MinScale, MaxScale),
         Volume = float.IsNaN(Volume) ? 1f : Math.Clamp(Volume, 0f, 1f),
+        GameMode = Enum.IsDefined(GameMode) ? GameMode : Axelay.Core.Flow.GameMode.Classic,
         Filter = Enum.IsDefined(Filter) ? Filter : DisplayFilter.Off,
         AudioFilter = Enum.IsDefined(AudioFilter) ? AudioFilter : AudioFilter.Off,
         KeyMap = KeyMap ?? [],

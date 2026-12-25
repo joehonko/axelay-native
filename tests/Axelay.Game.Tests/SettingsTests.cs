@@ -126,6 +126,18 @@ public class SettingsTests
     }
 
     [Fact]
+    public void AnUnknownGameModeIsClassic()
+    {
+        var path = TempFile();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "{\"GameMode\": 7}");   // a number is read as the enum's value, whatever it is
+        Assert.Equal(Axelay.Core.Flow.GameMode.Classic, Settings.Load(path).GameMode);
+        File.WriteAllText(path, "{\"GameMode\": \"New\"}");
+        Assert.Equal(Axelay.Core.Flow.GameMode.New, Settings.Load(path).GameMode);
+        Directory.Delete(Path.GetDirectoryName(path)!, true);
+    }
+
+    [Fact]
     public void SaveToAnUnwritablePlaceDoesNotThrow()
     {
         var blocker = Path.GetTempFileName();   // a file where a folder is needed

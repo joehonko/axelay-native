@@ -138,7 +138,8 @@ public static class PackValidator
         }
 
         // menu screens (M6): sheets, palette and texts exist; maps have columns x rows entries; every text run and entry lands in a layer
-        var texts = pack.Manifest.Files.ContainsKey("texts.json") ? pack.Texts() : null;
+        TextsFile? texts = null;
+        if (pack.Manifest.Files.ContainsKey("texts.json")) Check("texts.json", () => texts = pack.Texts());
         if (texts != null) Check("texts.json", () =>
         {
             foreach (var t in texts.Tables)

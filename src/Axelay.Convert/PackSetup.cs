@@ -37,6 +37,16 @@ public static class PackSetup
         catch (IOException) { return null; }
     }
 
+    /// <summary>True when loading the pack in <paramref name="packDir"/> failed because the pack is damaged or incomplete: files missing or
+    /// unreadable, broken JSON, wrong contents. Any other exception counts only when the validator finds fault with the pack, so a
+    /// mistake in the program is not blamed on it.</summary>
+    public static bool IsPackFault(Exception e, string packDir)
+    {
+        if (e is OutdatedPackException or InvalidDataException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException) return true;
+        try { return PackValidator.Validate(packDir).Count > 0; }
+        catch (Exception) { return true; }   // not even the validator can read it
+    }
+
     /// <summary>Loads the ROM and refuses anything but the reference version (USA, no copier header).</summary>
     public static SnesRom LoadReferenceRom(string romPath)
     {

@@ -47,6 +47,10 @@ public class HostKeysTests
     [InlineData(Keys.F1)]
     [InlineData(Keys.F6)]
     [InlineData(Keys.F7)]
+    [InlineData(Keys.OemPlus)]    // + and -, on the main keys and the number pad: the window scale
+    [InlineData(Keys.OemMinus)]
+    [InlineData(Keys.Add)]
+    [InlineData(Keys.Subtract)]
     public void HostFunctionKeysCannotBeBound(Keys key)
     {
         var map = ControlMap.Default();

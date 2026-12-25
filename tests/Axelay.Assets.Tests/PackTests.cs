@@ -109,6 +109,39 @@ public sealed class PackTests : IDisposable
     }
 
     [Fact]
+    public void ValidatorReportsBrokenTexts()
+    {
+        var w = new PackWriter(_root);
+        w.WriteBytes("texts.json", "{ \"records\": "u8.ToArray());   // listed with its right checksum, but cut short
+        w.Finish("test", "0000");
+        Assert.Contains(PackValidator.Validate(_root), p => p.StartsWith("texts.json: "));
+    }
+
+    [Theory]
+    [InlineData(int.MaxValue, 1)]
+    [InlineData(50000, 50000)]
+    [InlineData(1 << 26, 1)]
+    public void AnAbsurdPngSizeIsRefusedWithAMessage(int width, int height)
+    {
+        var file = PngCodec.Encode(PngImage.CreateIndexed(1, 1, [0], [0]));
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(file.AsSpan(16), width);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(file.AsSpan(20), height);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(29), Crc(file.AsSpan(12, 17)));   // the header's checksum made right again
+        Assert.Contains("too large", Assert.Throws<FormatException>(() => PngCodec.Decode(file)).Message);
+    }
+
+    private static uint Crc(ReadOnlySpan<byte> data)
+    {
+        uint c = 0xFFFFFFFF;
+        foreach (byte b in data)
+        {
+            c ^= b;
+            for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+        }
+        return ~c;
+    }
+
+    [Fact]
     public void PathsMustStayInsideThePack()
     {
         WriteSample();

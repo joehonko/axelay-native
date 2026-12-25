@@ -133,7 +133,7 @@ Axelay.Core.Flow.GameMode? modeOverride = null;
 int modeAt = rest.IndexOf("--mode");
 if (modeAt >= 0)
 {
-    if (modeAt + 1 >= rest.Count || !Enum.TryParse<Axelay.Core.Flow.GameMode>(rest[modeAt + 1], true, out var gm))
+    if (modeAt + 1 >= rest.Count || !Enum.TryParse<Axelay.Core.Flow.GameMode>(rest[modeAt + 1], true, out var gm) || !Enum.IsDefined(gm))
     {
         Console.Error.WriteLine("--mode needs classic or new");
         return 1;
@@ -310,7 +310,15 @@ if (weaponShot != null)
     MenuShots.Weapon(Pack.Load(packDir), int.Parse(weaponShot[0]) - 1, System.Convert.ToUInt16(weaponShot[1], 16), weaponShot[2], weaponShot.Skip(3));
     return 0;
 }
-var session = MakeSession(packDir);
+StageSession session;
+try { session = MakeSession(packDir); }
+catch (Exception e) when (Axelay.Convert.PackSetup.IsPackFault(e, packDir))
+{
+    // a pack that is found but damaged or incomplete: a message, not a stack trace
+    Console.Error.WriteLine($"The asset pack in {packDir} is damaged: {e.Message}");
+    Console.Error.WriteLine("To build a new one from your ROM, run the game once with --rom <Axelay (USA).sfc>.");
+    return 1;
+}
 if (stage2Shot != null)
     shot = ShotFromStage2Capture(session, stage2Shot[0], int.Parse(stage2Shot[1]), stage2Shot[2], stage2Shot.Contains("nosprites"));
 if (stage3Shot != null)

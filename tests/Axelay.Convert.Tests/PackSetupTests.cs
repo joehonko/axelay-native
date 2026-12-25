@@ -117,4 +117,19 @@ public sealed class PackSetupTests : IDisposable
         Assert.NotNull(shipped);
         Assert.Equal(BootRomFile.Length, BootRomFile.Check(File.ReadAllBytes(shipped!)).Length);
     }
+
+    [Fact]
+    public void OnlyAFaultyPackIsBlamedForAnUnclearError()
+    {
+        var good = Path.Combine(_root, "good");
+        var w = new Axelay.Assets.Pack.PackWriter(good);
+        w.WriteJson("other.json", new { });
+        w.Finish("test", "0000");
+        Assert.Empty(Axelay.Assets.Pack.PackValidator.Validate(good));
+        Assert.False(PackSetup.IsPackFault(new NullReferenceException(), good));   // a mistake in the program: not hidden
+        Assert.True(PackSetup.IsPackFault(new InvalidDataException(), good));
+        File.WriteAllText(Path.Combine(good, "other.json"), "{ \"changed\": 1 }");
+        Assert.True(PackSetup.IsPackFault(new NullReferenceException(), good));
+        Assert.True(PackSetup.IsPackFault(new KeyNotFoundException(), FakePack("empty-manifest")));
+    }
 }
