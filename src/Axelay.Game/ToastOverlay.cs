@@ -67,29 +67,56 @@ public sealed class ToastOverlay(GraphicsDevice device) : IDisposable
             "' ..#.. ..#.. .#... ..... ..... ..... .....", "? .###. #...# ....# ...#. ..#.. ..... ..#..",
             "\" .#.#. .#.#. ..... ..... ..... ..... .....", "= ..... ..... ##### ..... ##### ..... .....",
             "[ .###. .#... .#... .#... .#... .#... .###.", "] .###. ...#. ...#. ...#. ...#. ...#. .###.",
+            "{ ..##. .#... .#... #.... .#... .#... ..##.", "} .##.. ...#. ...#. ....# ...#. ...#. .##..",
+            "& .##.. #..#. #.#.. .#... #.#.# #..#. .##.#", "# .#.#. .#.#. ##### .#.#. ##### .#.#. .#.#.",
+            "@ .###. #...# #.### #.#.# #.### #.... .###.", "$ ..#.. .#### #.#.. .###. ..#.# ####. ..#..",
+            "; ..... .##.. .##.. ..... .##.. ..#.. .#...", "^ ..#.. .#.#. #...# ..... ..... ..... .....",
+            "` .#... ..#.. ...#. ..... ..... ..... .....",
         ];
         var d = new Dictionary<char, string>();
         foreach (var line in g) d[line[0]] = line[2..].Replace(" ", "");
+        // letters with accents (in folder names) are drawn as the plain letter
+        string[] accented =
+        [
+            "AÀÁÂÃÄÅĀĂĄÆ", "CÇĆĈĊČ", "DÐĎĐ", "EÈÉÊËĒĔĖĘĚ", "GĜĞĠĢ", "HĤĦ", "IÌÍÎÏĨĪĬĮİ", "JĴ", "KĶ", "LĹĻĽĿŁ", "NÑŃŅŇ",
+            "OÒÓÔÕÖØŌŎŐŒ", "RŔŖŘ", "SŚŜŞŠȘ", "TŢŤŦȚ", "UÙÚÛÜŨŪŬŮŰŲ", "WŴ", "YÝŶŸ", "ZŹŻŽ",
+        ];
+        foreach (var letters in accented)
+            foreach (char ch in letters[1..])
+            {
+                d[ch] = d[letters[0]];
+                d.TryAdd(char.ToLowerInvariant(ch), d[char.ToLowerInvariant(letters[0])]);
+            }
+        d['ß'] = d['s'];
         return d;
     }
 
-    /// <summary>Draws <paramref name="text"/> (upper-cased) at the top-left of a <paramref name="width"/> x <paramref name="height"/> window.</summary>
-    public void Draw(string text, int width, int height)
+    /// <summary>The picture of a character; '?' for one the font does not have, null for a space.</summary>
+    private static string? Glyph(char ch) => ch == ' ' ? null : Font.TryGetValue(ch, out var glyph) ? glyph : Font['?'];
+
+    private void DrawRow(string text, int x, int y, int scale, Color colour)
     {
-        text = text.ToUpperInvariant();
-        int scale = Math.Max(2, height / 300), x0 = 8 * scale, y0 = 6 * scale, advance = 6 * scale;
-        int textWidth = text.Length * advance;
-        _batch.Begin(samplerState: SamplerState.PointClamp);
-        _batch.Draw(_white, new Rectangle(x0 - 3 * scale, y0 - 3 * scale, Math.Min(textWidth, width - x0) + 5 * scale, 13 * scale), new Color(0, 0, 0, 170));
-        int x = x0;
         foreach (char ch in text)
         {
-            if (Font.TryGetValue(ch, out var rows))
-                for (int i = 0; i < rows.Length; i++)
-                    if (rows[i] == '#')
-                        _batch.Draw(_white, new Rectangle(x + i % 5 * scale, y0 + i / 5 * scale, scale, scale), Color.White);
-            x += advance;
+            if (Glyph(ch) is { } glyph)
+                for (int i = 0; i < glyph.Length; i++)
+                    if (glyph[i] == '#')
+                        _batch.Draw(_white, new Rectangle(x + i % 5 * scale, y + i / 5 * scale, scale, scale), colour);
+            x += MenuLayout.CharWidth * scale;
         }
+    }
+
+    /// <summary>Draws <paramref name="text"/> (upper-cased) at the top-left of a <paramref name="width"/> x <paramref name="height"/> window,
+    /// on more than one line when it is wider than the window.</summary>
+    public void Draw(string text, int width, int height)
+    {
+        int scale = MenuLayout.MessageScale(height), x0 = 8 * scale, y0 = 6 * scale, advance = MenuLayout.CharWidth * scale;
+        var lines = FirstRunSetup.Wrap(text.ToUpperInvariant(), Math.Max(8, (width - x0) / advance)).ToList();
+        if (lines.Count == 0) return;
+        _batch.Begin(samplerState: SamplerState.PointClamp);
+        _batch.Draw(_white, new Rectangle(x0 - 3 * scale, y0 - 3 * scale, lines.Max(l => l.Length) * advance + 5 * scale,
+            (13 + (lines.Count - 1) * MenuLayout.RowHeight) * scale), new Color(0, 0, 0, 170));
+        for (int i = 0; i < lines.Count; i++) DrawRow(lines[i], x0, y0 + i * MenuLayout.RowHeight * scale, scale, Color.White);
         _batch.End();
     }
 
@@ -102,18 +129,17 @@ public sealed class ToastOverlay(GraphicsDevice device) : IDisposable
 
     /// <summary>Draws a centred panel of <paramref name="rows"/> (the options menu, <see cref="OptionsMenu.Rows"/>), each in its
     /// kind's colour: title gold, headings blue, the chosen item white, the others grey, the description pale green.
-    /// <paramref name="keepCase"/> draws lower case as lower case (the first-run screen's file paths) instead of upper-casing.</summary>
+    /// <paramref name="keepCase"/> draws lower case as lower case (the first-run screen's file paths) instead of upper-casing.
+    /// <see cref="MenuLayout"/> chooses the size, so that every row fits the window.</summary>
     public void DrawMenu(IReadOnlyList<MenuRow> rows, int width, int height, bool keepCase = false)
     {
-        int scale = Math.Max(2, height / 300), advance = 6 * scale, rowHeight = 11 * scale;
-        int chars = rows.Max(r => r.Text.Length);
-        int pw = Math.Min(chars * advance + 12 * scale, width), ph = Math.Min(rows.Count * rowHeight + 8 * scale, height);
+        (int scale, rows) = MenuLayout.Fit(rows, width, height);
+        int pw = Math.Min(MenuLayout.Width(rows) * scale, width), ph = Math.Min(MenuLayout.Height(rows) * scale, height);
         int px = (width - pw) / 2, py = (height - ph) / 2;
         _batch.Begin(samplerState: SamplerState.PointClamp);
         _batch.Draw(_white, new Rectangle(px, py, pw, ph), new Color(0, 0, 0, 215));
         for (int row = 0; row < rows.Count; row++)
         {
-            int x = px + 6 * scale, y = py + 4 * scale + row * rowHeight;
             var colour = rows[row].Kind switch
             {
                 MenuRowKind.Title => new Color(255, 220, 90),
@@ -122,14 +148,8 @@ public sealed class ToastOverlay(GraphicsDevice device) : IDisposable
                 MenuRowKind.Description => new Color(170, 230, 170),
                 _ => new Color(190, 190, 190),
             };
-            foreach (char ch in keepCase ? rows[row].Text : rows[row].Text.ToUpperInvariant())
-            {
-                if (Font.TryGetValue(ch, out var glyph))
-                    for (int i = 0; i < glyph.Length; i++)
-                        if (glyph[i] == '#')
-                            _batch.Draw(_white, new Rectangle(x + i % 5 * scale, y + i / 5 * scale, scale, scale), colour);
-                x += advance;
-            }
+            DrawRow(keepCase ? rows[row].Text : rows[row].Text.ToUpperInvariant(), px + MenuLayout.MarginX * scale,
+                py + (MenuLayout.MarginY + row * MenuLayout.RowHeight) * scale, scale, colour);
         }
         _batch.End();
     }

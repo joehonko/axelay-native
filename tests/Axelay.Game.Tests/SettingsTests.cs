@@ -40,6 +40,30 @@ public class SettingsTests
     }
 
     [Fact]
+    public void OneValueThatCannotBeReadLeavesTheOthers()
+    {
+        // a file from a newer version, or a slip of a hand edit
+        var path = TempFile();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """{ "WindowScale": 5, "Volume": 0.4, "Fullscreen": true, "Filter": "FutureFilter", "GameMode": "New", "Vsync": "yes", "KeyMap": { "A": "Q" } }""");
+        var s = Settings.Load(path);
+        Assert.Equal((5, 0.4f, true), (s.WindowScale, s.Volume, s.Fullscreen));
+        Assert.Equal((DisplayFilter.Off, Axelay.Core.Flow.GameMode.New, true), (s.Filter, s.GameMode, s.Vsync));
+        Assert.Equal("Q", s.KeyMap["A"]);
+    }
+
+    [Fact]
+    public void ABrokenFileGivesDefaultsAndIsKept()
+    {
+        var path = TempFile();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        const string broken = """{ "WindowScale": 5 "Volume": 0.4 }""";   // a comma missing
+        File.WriteAllText(path, broken);
+        Assert.Equal(3, Settings.Load(path).WindowScale);
+        Assert.Equal(broken, File.ReadAllText(path + ".bad"));
+    }
+
+    [Fact]
     public void FilterCyclesThroughAllAndBack()
     {
         var f = DisplayFilter.Off;

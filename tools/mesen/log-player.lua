@@ -1,7 +1,7 @@
 -- log-player.lua
 -- Spike D: the main capture. One row per frame with the buttons and the watched work-RAM locations (the probe values),
 -- plus a full work-RAM row at the start and after every save-state load so a replay can begin there.
--- Written fresh for the SNES (the the earlier NES port version is NES-only); same CSV idea as docs/porting-kit/03-tools.md.
+-- Written fresh for the SNES (the earlier NES version is NES-only); same CSV idea as docs/porting-kit/03-tools.md.
 --
 -- Rows (CSV, header below):
 --   frame,kind,a,b

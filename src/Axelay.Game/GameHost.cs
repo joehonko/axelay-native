@@ -116,12 +116,10 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
         double now = _clock.Elapsed.TotalSeconds;
         var keys = Keyboard.GetState();
         var pad = GamePad.GetState(PlayerIndex.One);
-        bool Key(Keys k) => keys.IsKeyDown(k) && !_previousKeys.IsKeyDown(k);
-        bool Button(Buttons b) => pad.IsButtonDown(b) && !_previousPad.IsButtonDown(b);
-        bool alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
-        if (Key(Keys.F11) || alt && Key(Keys.Enter)) ToggleFullscreen();
-        else if (Key(Keys.Enter) || Key(Keys.Space) || Button(Buttons.A) || Button(Buttons.Start)) setup.CheckAgain(now);
-        if (setup.State != FirstRunSetup.Phase.Building && (Key(Keys.Escape) || Button(Buttons.B) || Button(Buttons.Back))) Exit();
+        var pressed = _setupInput.Step(keys, pad, now);
+        if (pressed.Fullscreen) ToggleFullscreen();
+        if (pressed.Confirm) setup.CheckAgain(now);
+        if (pressed.Quit && setup.State != FirstRunSetup.Phase.Building) Exit();
         _previousKeys = keys;
         _previousPad = pad;
         _setupPad = pad.IsConnected;
@@ -138,6 +136,7 @@ public sealed class GameHost : Microsoft.Xna.Framework.Game
     }
 
     private bool _setupPad;
+    private readonly SetupInput _setupInput = new();
 
     protected override void LoadContent()
     {

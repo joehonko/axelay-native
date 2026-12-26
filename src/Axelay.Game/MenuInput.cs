@@ -62,6 +62,36 @@ public static class MenuInput
     }
 }
 
+/// <summary>What a frame's presses ask of the first-run screen.</summary>
+public readonly record struct SetupPresses(bool Fullscreen, bool Confirm, bool Quit);
+
+/// <summary>
+/// Keyboard and pad presses on the first-run screen. A key or button that is already down when the screen opens (or when the pad is
+/// first seen) is not a press, and nothing is confirmed in the first half second, while held keys are still being reported: confirming
+/// can replace a damaged pack, so it must be meant for this screen.
+/// </summary>
+public sealed class SetupInput
+{
+    public const double SettleSeconds = 0.5;
+
+    private KeyboardState _keys;
+    private GamePadState _pad;
+    private double _openedAt = -1;
+
+    public SetupPresses Step(KeyboardState keys, GamePadState pad, double now)
+    {
+        var (keysBefore, padBefore) = (_keys, _pad);
+        (_keys, _pad) = (keys, pad);
+        if (_openedAt < 0) { _openedAt = now; return default; }
+        bool Key(Keys k) => keys.IsKeyDown(k) && !keysBefore.IsKeyDown(k);
+        bool Button(Buttons b) => padBefore.IsConnected && pad.IsButtonDown(b) && !padBefore.IsButtonDown(b);
+        bool alt = keys.IsKeyDown(Keys.LeftAlt) || keys.IsKeyDown(Keys.RightAlt);
+        bool fullscreen = Key(Keys.F11) || alt && Key(Keys.Enter);
+        bool confirm = !fullscreen && now - _openedAt >= SettleSeconds && (Key(Keys.Enter) || Key(Keys.Space) || Button(Buttons.A) || Button(Buttons.Start));
+        return new(fullscreen, confirm, Key(Keys.Escape) || Button(Buttons.B) || Button(Buttons.Back));
+    }
+}
+
 /// <summary>What the host does after a menu command.</summary>
 public enum MenuActionKind { None, Change, Close, Quit }
 

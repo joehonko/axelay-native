@@ -1,11 +1,14 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Axelay.Game;
 
 /// <summary>
-/// The player's options, kept as JSON in <c>%AppData%/Axelay/settings.json</c> (M8 step 1). A missing, unreadable or broken file
-/// gives the defaults; loading and saving never throw. Values out of range are put back to a sane one.
+/// The player's options, kept as JSON in <c>%AppData%/Axelay/settings.json</c> (M8 step 1). A missing file gives the defaults, and so
+/// does a broken one, which is kept as <c>settings.json.bad</c>; a single value that cannot be read (from another version, or a slip
+/// of a hand edit) gives its own default and leaves the others. Loading and saving never throw. Values out of range are put back to a
+/// sane one.
 /// <see cref="KeyMap"/> and <see cref="PadMap"/> are placeholders for the control rebinding (step 2): button name to key or
 /// pad button name, empty = the defaults.
 /// </summary>
@@ -48,13 +51,32 @@ public sealed record Settings
         {
             path ??= DefaultPath;
             if (!File.Exists(path)) return new Settings();
-            var read = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Json);
+            var text = File.ReadAllText(path);
+            Settings? read;
+            try { read = JsonSerializer.Deserialize<Settings>(text, Json); }
+            catch (JsonException) { read = ReadableValues(text); }
             return read?.Sanitised() ?? new Settings();
         }
         catch (Exception)
         {
+            // the next change saves over the file: keep what the player had
+            try { File.Copy(path!, path + ".bad", overwrite: true); } catch (Exception) { }
             return new Settings();
         }
+    }
+
+    /// <summary>The settings from the values that can be read, each tried alone; throws when the text is not a JSON object at all.</summary>
+    private static Settings? ReadableValues(string text)
+    {
+        var good = new JsonObject();
+        foreach (var (name, value) in JsonNode.Parse(text)!.AsObject())
+        {
+            var one = new JsonObject { [name] = value?.DeepClone() };
+            try { one.Deserialize<Settings>(Json); }
+            catch (JsonException) { continue; }
+            good[name] = value?.DeepClone();
+        }
+        return good.Deserialize<Settings>(Json);
     }
 
     /// <summary>Writes the file (through a temporary one, so a crash leaves the old file); false when it could not (never throws).</summary>

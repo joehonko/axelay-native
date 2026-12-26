@@ -1,6 +1,6 @@
 # Enemy findings (M4 research, 2026-10-17)
 
-Stage 1's enemies, enemy bullets, collisions, score, rank, bosses and the stage end, read from the ROM (`dis65816`; reading aids in `C:/Claude/_scratch/analysis-src/`: `objtypes`, `ptrs`, `scriptall`) and checked against the headless capture `captures/stage-20261017/` (`tools/mesen/log-stage.lua`, run by `tools/mesen/run-stage.sh`).
+Stage 1's enemies, enemy bullets, collisions, score, rank, bosses and the stage end, read from the ROM (`dis65816`; reading aids in `<scratch folder>`: `objtypes`, `ptrs`, `scriptall`) and checked against the headless capture `captures/stage-20261017/` (`tools/mesen/log-stage.lua`, run by `tools/mesen/run-stage.sh`).
 
 Status words as in `rom-notes.md`: **Verified** = ROM read and capture agree; **Hypothesis** = ROM read only, or not fully checked. Everything not marked Verified here is a Hypothesis to be confirmed by the step that ports it.
 

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Axelay.Assets.Pack;
 using Axelay.RomTools;
 
@@ -38,11 +40,40 @@ public static class PackSetup
     }
 
     /// <summary>Why the pack cannot be played (its manifest or a file is missing or broken, or its format is another version's), or null.
-    /// Checked before the game starts, since a stage's files are otherwise only read when the stage begins.</summary>
-    public static string? Damage(string packDir)
+    /// Checked before the game starts, since a stage's files are otherwise only read when the stage begins. Reading them all takes
+    /// seconds after the PC was switched on, so with a <paramref name="stampFile"/> a good check is remembered there and made again
+    /// only when a file's size or time has changed; <paramref name="onCheck"/> is called before the files are read.</summary>
+    public static string? Damage(string packDir, string? stampFile = null, Action? onCheck = null)
     {
-        try { return PackValidator.FirstUnreadable(Pack.Load(packDir)); }
+        try
+        {
+            var pack = Pack.Load(packDir);   // the manifest alone; refuses another version's format
+            if (stampFile != null && File.Exists(stampFile) && File.ReadAllText(stampFile) == Stamp(packDir)) return null;
+            onCheck?.Invoke();
+            var damage = PackValidator.FirstUnreadable(pack);
+            if (damage == null && stampFile != null) RememberGood(packDir, stampFile);
+            return damage;
+        }
         catch (Exception e) { return e.Message; }
+    }
+
+    /// <summary>The file that remembers the last good check of the player's own pack; beside the pack, since a pack holds only listed files.</summary>
+    public static string DefaultStampFile => Path.Combine(Path.GetDirectoryName(DefaultUserPackDir)!, "pack-check.txt");
+
+    /// <summary>Notes the pack as checked (after a good check or a build); when that cannot be written the next start checks again.</summary>
+    public static void RememberGood(string packDir, string stampFile)
+    {
+        try { File.WriteAllText(stampFile, Stamp(packDir)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>The names, sizes and times of the pack's files as one hash, read from the folder without opening the files. The number is
+    /// raised when the check itself finds more than before.</summary>
+    private static string Stamp(string packDir)
+    {
+        var files = new DirectoryInfo(packDir).EnumerateFiles("*", SearchOption.AllDirectories)
+            .Select(f => $"{Path.GetRelativePath(packDir, f.FullName)}|{f.Length}|{f.LastWriteTimeUtc.Ticks}").Order(StringComparer.Ordinal);
+        return "check 1 " + System.Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', files))));
     }
 
     /// <summary>True when loading the pack in <paramref name="packDir"/> failed because the pack is damaged or incomplete: files missing or
@@ -76,14 +107,16 @@ public static class PackSetup
 
     /// <summary>
     /// Builds the pack from the ROM into <paramref name="packDir"/>: converts and validates in a temporary sibling folder,
-    /// then renames it into place (an existing pack there is replaced only after the new one is valid).
+    /// then renames it into place (an existing pack there is replaced only after the new one is valid). Folders left by a build that
+    /// was cut off (the window closed meanwhile) are removed first.
     /// </summary>
     public static void Build(SnesRom rom, string packDir, Action<string>? log = null, byte[]? bootRom = null)
     {
         CheckReference(rom);
         var parent = Path.GetDirectoryName(Path.GetFullPath(packDir))!;
         Directory.CreateDirectory(parent);
-        var temp = Path.Combine(parent, ".pack-build-" + Guid.NewGuid().ToString("N"));
+        RemoveLeftovers(packDir, DateTime.UtcNow);
+        var temp = Path.Combine(parent, BuildPrefix + Guid.NewGuid().ToString("N"));
         try
         {
             log?.Invoke("Building the asset pack from your ROM (once)...");
@@ -92,21 +125,51 @@ public static class PackSetup
             var problems = PackValidator.Validate(temp);
             if (problems.Count > 0)
                 throw new PackSetupException("The built pack failed validation: " + string.Join("; ", problems.Take(3)));
-            // the old pack is set aside, not deleted, until the new one is in place (M14: a failed move keeps it)
-            string? old = Directory.Exists(packDir) ? Path.Combine(parent, ".pack-old-" + Guid.NewGuid().ToString("N")) : null;
-            if (old != null) Directory.Move(packDir, old);
-            try { Directory.Move(temp, packDir); }
-            catch
-            {
-                if (old != null) Directory.Move(old, packDir);
-                throw;
-            }
-            if (old != null) Directory.Delete(old, recursive: true);
+            PutInPlace(temp, packDir);
             log?.Invoke($"Pack ready: {packDir}");
         }
         finally
         {
-            if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true);
+            TryDelete(temp);
         }
+    }
+
+    private const string BuildPrefix = ".pack-build-", OldPrefix = ".pack-old-";
+
+    /// <summary>Moves the finished build to <paramref name="packDir"/>. The old pack is set aside, not deleted, until the new one is in
+    /// place (M14: a failed move keeps it). Once it is, an old pack that cannot be deleted (a file open in another program) is no
+    /// failure: the next build tries again.</summary>
+    public static void PutInPlace(string built, string packDir)
+    {
+        var parent = Path.GetDirectoryName(Path.GetFullPath(packDir))!;
+        string? old = Directory.Exists(packDir) ? Path.Combine(parent, OldPrefix + Guid.NewGuid().ToString("N")) : null;
+        if (old != null) Directory.Move(packDir, old);
+        try { Directory.Move(built, packDir); }
+        catch
+        {
+            if (old != null) Directory.Move(old, packDir);
+            throw;
+        }
+        if (old != null) TryDelete(old);
+    }
+
+    /// <summary>Deletes what earlier builds left beside the pack: unfinished builds more than an hour old (a newer one may be another
+    /// window's, still running), and old packs once there is a pack in place (until then the old one may be the player's only one).</summary>
+    public static void RemoveLeftovers(string packDir, DateTime utcNow)
+    {
+        var parent = Path.GetDirectoryName(Path.GetFullPath(packDir))!;
+        if (!Directory.Exists(parent)) return;
+        foreach (var dir in Directory.EnumerateDirectories(parent, ".pack-*").ToList())
+        {
+            var name = Path.GetFileName(dir);
+            bool Made(string prefix) => name.StartsWith(prefix, StringComparison.Ordinal) && Guid.TryParseExact(name[prefix.Length..], "N", out _);
+            if (Made(BuildPrefix) && utcNow - Directory.GetLastWriteTimeUtc(dir) > TimeSpan.FromHours(1) || Made(OldPrefix) && IsPack(packDir)) TryDelete(dir);
+        }
+    }
+
+    private static void TryDelete(string dir)
+    {
+        try { if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 }

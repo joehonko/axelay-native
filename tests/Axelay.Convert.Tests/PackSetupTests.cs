@@ -144,6 +144,99 @@ public sealed class PackSetupTests : IDisposable
     }
 
     [Fact]
+    public void DamageFindsACutStageMapAndJsonWithTheWrongContents()
+    {
+        var dir = Path.Combine(_root, "maps");
+        var w = new Axelay.Assets.Pack.PackWriter(dir);
+        w.WriteBytes("stages/stage3/bg1.tmj", "{ \"layers\": [1, 2, 3] }"u8.ToArray());
+        w.WriteJson("palettes/one.json", new { Colours = Enumerable.Repeat("#000000", 256), Raw = Enumerable.Repeat(0, 256) });
+        w.Finish("test", "0000");
+        string map = Path.Combine(dir, "stages", "stage3", "bg1.tmj"), palette = Path.Combine(dir, "palettes", "one.json"), good = File.ReadAllText(palette);
+        Assert.Null(PackSetup.Damage(dir));
+        File.WriteAllText(map, "{ \"layers\": [1, ");
+        Assert.Equal("stages/stage3/bg1.tmj cannot be read.", PackSetup.Damage(dir));
+        File.WriteAllText(map, "{ \"layers\": [3, 2, 1] }");
+        Assert.Null(PackSetup.Damage(dir));
+        File.WriteAllText(palette, "{}");   // reads as JSON, but holds no palette
+        Assert.StartsWith("palettes/one.json", PackSetup.Damage(dir));
+        File.WriteAllText(palette, good.Replace("#000000", "#0000FF"));   // edited by the player
+        Assert.Null(PackSetup.Damage(dir));
+    }
+
+    [Fact]
+    public void AGoodCheckIsRememberedUntilAFileChanges()
+    {
+        var dir = Path.Combine(_root, "stamped");
+        var w = new Axelay.Assets.Pack.PackWriter(dir);
+        w.WriteJson("later.json", new { a = 1 });
+        w.Finish("test", "0000");
+        string json = Path.Combine(dir, "later.json"), stamp = Path.Combine(_root, "pack-check.txt");
+        int checks = 0;
+        string? Damage() => PackSetup.Damage(dir, stamp, () => checks++);
+        Assert.Null(Damage());
+        Assert.Equal(1, checks);
+        using (new FileStream(json, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) Assert.Null(Damage());   // not opened again
+        Assert.Equal(1, checks);
+
+        File.WriteAllText(json, "{ \"a\": 1234 }");   // edited: checked again, once
+        Assert.Null(Damage());
+        Assert.Null(Damage());
+        Assert.Equal(2, checks);
+        File.WriteAllText(json, "{ \"a\": ");
+        Assert.Equal("later.json cannot be read.", Damage());
+        Assert.Equal("later.json cannot be read.", Damage());   // a bad check is not remembered
+        File.Delete(json);
+        Assert.Equal("later.json is missing.", Damage());
+
+        File.WriteAllText(stamp, "something else");
+        File.WriteAllText(json, "{}");
+        checks = 0;
+        Assert.Null(Damage());
+        Assert.Equal(1, checks);
+        File.WriteAllText(Path.Combine(dir, "manifest.json"), "{");
+        Assert.NotNull(Damage());
+    }
+
+    [Fact]
+    public void ANewPackIsNoFailureWhenTheOldOneCannotBeDeleted()
+    {
+        string pack = FakePack("pack"), built = FakePack(".pack-build-" + Guid.NewGuid().ToString("N"));
+        File.WriteAllText(Path.Combine(pack, "old.txt"), "");
+        File.WriteAllText(Path.Combine(built, "new.txt"), "");
+        File.SetAttributes(Path.Combine(pack, "old.txt"), FileAttributes.ReadOnly);
+        try
+        {
+            PackSetup.PutInPlace(built, pack);
+            Assert.True(File.Exists(Path.Combine(pack, "new.txt")));
+            Assert.False(File.Exists(Path.Combine(pack, "old.txt")));
+            Assert.False(Directory.Exists(built));
+        }
+        finally
+        {
+            foreach (var f in Directory.EnumerateFiles(_root, "old.txt", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+        }
+        PackSetup.RemoveLeftovers(pack, DateTime.UtcNow);   // the next build's start
+        Assert.Equal([pack], Directory.GetDirectories(_root));
+    }
+
+    [Fact]
+    public void LeftoversOfCutOffBuildsAreRemovedAndNothingElse()
+    {
+        string pack = Path.Combine(_root, "pack"), id = Guid.NewGuid().ToString("N");
+        string build = FakePack(".pack-build-" + id), old = FakePack(".pack-old-" + id);
+        string[] mine = [FakePack(".pack-build-mine"), FakePack(".pack-old-2026"), FakePack("other")];
+        var now = DateTime.UtcNow;
+        PackSetup.RemoveLeftovers(pack, now);   // the build may still run in another window; the old pack is the only one there is
+        Assert.True(Directory.Exists(build));
+        Assert.True(Directory.Exists(old));
+        FakePack("pack");
+        PackSetup.RemoveLeftovers(pack, now.AddHours(2));
+        Assert.False(Directory.Exists(build));
+        Assert.False(Directory.Exists(old));
+        Assert.All(mine.Append(pack), dir => Assert.True(File.Exists(Path.Combine(dir, "manifest.json"))));
+    }
+
+    [Fact]
     public void OnlyAFaultyPackIsBlamedForAnUnclearError()
     {
         var good = Path.Combine(_root, "good");

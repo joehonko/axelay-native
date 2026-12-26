@@ -8,10 +8,12 @@ namespace Axelay.Assets.Pack;
 /// </summary>
 public static class PackValidator
 {
-    /// <summary>A quick check before play: the first listed file that is missing, or that differs from the manifest and cannot be read any
-    /// more (cut short, say); null when there is none. A changed file that still reads is fine (an edited pack).</summary>
+    /// <summary>A check before play: the first listed file that is missing, or that differs from the manifest and cannot be read any
+    /// more (cut short, say); null when there is none. A changed file that still reads is fine (an edited pack), but changed JSON must
+    /// still hold what the game needs: the sections are then checked as after a build.</summary>
     public static string? FirstUnreadable(Pack pack)
     {
+        bool jsonChanged = false;
         foreach (var (file, sha) in pack.Manifest.Files)
         {
             var path = pack.FullPath(file);
@@ -22,11 +24,15 @@ public static class PackValidator
             {
                 if (bytes.Length == 0) throw new InvalidDataException();
                 if (file.EndsWith(".png")) PngCodec.Decode(bytes);
-                else if (file.EndsWith(".json")) using (System.Text.Json.JsonDocument.Parse(File.ReadAllText(path))) { }
+                else if (file.EndsWith(".json") || file.EndsWith(".tmj"))   // .tmj: the stage maps, JSON too
+                {
+                    using (System.Text.Json.JsonDocument.Parse(File.ReadAllText(path))) { }
+                    jsonChanged = true;
+                }
             }
             catch (Exception) { return $"{file} cannot be read."; }
         }
-        return null;
+        return jsonChanged ? SectionProblems(pack).FirstOrDefault() : null;
     }
 
     public static IReadOnlyList<string> Validate(string root)
@@ -49,8 +55,13 @@ public static class PackValidator
             var relative = Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
             if (relative != "manifest.json" && !pack.Manifest.Files.ContainsKey(relative)) problems.Add($"unlisted: {relative}");
         }
-        if (problems.Count > 0) return problems;
+        return problems.Count > 0 ? problems : SectionProblems(pack);
+    }
 
+    /// <summary>What is wrong with the contents of the files: each section parses and refers to things that exist.</summary>
+    private static List<string> SectionProblems(Pack pack)
+    {
+        var problems = new List<string>();
         void Check(string what, Action action)
         {
             try { action(); }

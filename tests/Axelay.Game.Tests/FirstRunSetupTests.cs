@@ -1,10 +1,34 @@
 using Axelay.Game;
+using Microsoft.Xna.Framework.Input;
 
 namespace Axelay.Game.Tests;
 
 /// <summary>M17 step 2: the first-run screen in the window (<see cref="FirstRunSetup"/>), with the search and the build faked.</summary>
 public class FirstRunSetupTests
 {
+    private static SetupPresses[] Steps(params (double Now, Keys[] Keys, GamePadState Pad)[] steps)
+    {
+        var input = new SetupInput();
+        return [.. steps.Select(s => input.Step(new KeyboardState(s.Keys), s.Pad, s.Now))];
+    }
+
+    private static GamePadState PadWith(params Buttons[] buttons) => new(default, default, new GamePadButtons(buttons.Aggregate((Buttons)0, (x, y) => x | y)), default);
+
+    [Fact]
+    public void AButtonHeldWhileTheScreenOpensConfirmsNothing()
+    {
+        GamePadState none = default, idle = PadWith(), a = PadWith(Buttons.A);
+        // held from the start, reported only after a moment, or a pad seen later with A down
+        Assert.All(Steps((5, [Keys.Enter], none), (6, [Keys.Enter], none), (7, [], none)), p => Assert.False(p.Confirm));
+        Assert.All(Steps((5, [], none), (5.1, [Keys.Enter], none), (7, [Keys.Enter], none)), p => Assert.False(p.Confirm));
+        Assert.All(Steps((5, [], none), (7, [], a), (8, [], a), (9, [], idle)), p => Assert.False(p.Confirm));
+        // a press meant for the screen
+        Assert.Equal([false, false, true, false], Steps((5, [Keys.Enter], none), (6, [], none), (7, [Keys.Enter], none), (8, [Keys.Enter], none)).Select(p => p.Confirm));
+        Assert.Equal([false, false, true], Steps((5, [], none), (6, [], idle), (7, [], a)).Select(p => p.Confirm));
+        Assert.True(Steps((5, [], none), (5.1, [Keys.Escape], none))[1].Quit);
+        Assert.Equal(new SetupPresses(true, false, false), Steps((5, [], none), (6, [Keys.LeftAlt], none), (7, [Keys.LeftAlt, Keys.Enter], none))[2]);
+    }
+
     private static readonly string[] Folders = ["/home/p/Games", "/home/p/Axelay", "/home/p/.config/Axelay"];
 
     private sealed class Fake

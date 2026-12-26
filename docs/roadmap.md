@@ -62,7 +62,7 @@ Haiku 5.5 only for small chores (doc tidying, renames), not for a milestone. Fab
 ## Liberties in presentation
 Native rendering means the picture is not pixel-identical to the original by design (resolution, effects, filtering). Record notable visual choices here when made.
 - Smooth bend at high resolution (2026-10-11, Spike A): the per-row tables are interpolated between rows when drawing above the original size; at 1x every row uses its own entry as on the console. **Confirmed as the default** by the user (2026-10-11, M2): the game starts in native mode; F2 shows the reference picture.
-- Timing locked to a 60 Hz screen (2026-10-11, M2, user decision): on a 60 or 120 Hz screen the host runs one logic step per refresh (or per two) for even motion, 0.16% slower than the console's 60.0988 Hz; on other screens it keeps the console rate. Never changes what a step does. (From the the earlier NES port host.)
+- Timing locked to a 60 Hz screen (2026-10-11, M2, user decision): on a 60 or 120 Hz screen the host runs one logic step per refresh (or per two) for even motion, 0.16% slower than the console's 60.0988 Hz; on other screens it keeps the console rate. Never changes what a step does. (From the earlier NES host.)
 - High-frame-rate motion (2026-11-28, M16, decision 0008): on screens faster than 60 Hz the drawing blends positions between the last two logic steps (up to one step of delay; up to one refresh more at rates the game does not lock to); an option ("Smooth motion", F1, off by default; done 2026-11-29), off draws exactly the old picture; switching needs no restart. Logic unchanged.
 
 ## M10: publication (approved by the user 2026-11-22; done 2026-11-22, decision 0007)

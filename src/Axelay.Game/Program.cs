@@ -667,7 +667,8 @@ static (string? Pack, FirstRunSetup? Setup) ResolvePack(string? cliPack, string?
         var found = Axelay.Convert.PackSetup.Resolve(cliPack, userDir, FindBasePack());
         if (found != null)
         {
-            if (window && IsUserPack(found) && Axelay.Convert.PackSetup.Damage(found) is { } damage)
+            if (window && IsUserPack(found) && Axelay.Convert.PackSetup.Damage(found, Axelay.Convert.PackSetup.DefaultStampFile,
+                    () => Console.WriteLine("Checking the game's data...")) is { } damage)
             {
                 Console.Error.WriteLine($"The asset pack in {found} is damaged: {damage}");
                 return (null, NewSetup(RomSearch.DefaultFolders(), damage));
@@ -714,4 +715,5 @@ static void BuildPack(string romPath, string packDir, Action<string> log)
 {
     var rom = Axelay.Convert.PackSetup.LoadReferenceRom(romPath);
     Axelay.Convert.PackSetup.Build(rom, packDir, log, Axelay.Convert.BootRomFile.Load(null, romPath));
+    if (IsUserPack(packDir)) Axelay.Convert.PackSetup.RememberGood(packDir, Axelay.Convert.PackSetup.DefaultStampFile);   // the build checked it
 }

@@ -54,6 +54,54 @@ public class OptionsMenuTests
     }
 
     [Fact]
+    public void TheWholeMenuFitsEveryWindow()
+    {
+        var sizes = Enumerable.Range(2, Settings.MaxScale - 1).Select(n => (W: 256 * n, H: 224 * n))
+            .Concat([(1280, 720), (1280, 800), (1366, 768), (1600, 900), (1920, 1080), (1920, 1200), (2560, 1440), (2560, 1600), (3440, 1440), (3840, 2160)]);
+        foreach (var (w, h) in sizes)
+            foreach (var c in new[] { Ctx, new MenuContext(false, false), new MenuContext(true, false, HasPad: true, QuitArmed: true) })
+                for (int sel = 0; sel < OptionsMenu.Items.Count; sel++)
+                {
+                    var rows = OptionsMenu.Rows(new Settings { Fullscreen = true }, c, sel);
+                    var fit = MenuLayout.Fit(rows, w, h);
+                    Assert.Equal(rows, fit.Rows);
+                    Assert.True(MenuLayout.Width(rows) * fit.Scale <= w && MenuLayout.Height(rows) * fit.Scale <= h, $"{w}x{h}");
+                }
+        Assert.Equal(2, MenuLayout.Fit(OptionsMenu.Rows(new Settings(), Ctx, 0), 768, 672).Scale);   // the default window as before
+    }
+
+    [Fact]
+    public void AtTheSmallestWindowTheMenuScrollsWithTheChosenItem()
+    {
+        foreach (var c in new[] { Ctx, new MenuContext(true, false, HasPad: true) })
+            for (int sel = 0; sel < OptionsMenu.Items.Count; sel++)
+            {
+                var all = OptionsMenu.Rows(new Settings(), c, sel);
+                var (scale, rows) = MenuLayout.Fit(all, 256, 224);
+                Assert.Equal(1, scale);
+                Assert.True(MenuLayout.Width(rows) <= 256 && MenuLayout.Height(rows) <= 224, $"{MenuLayout.Width(rows)}x{MenuLayout.Height(rows)}");
+                string Text(MenuRowKind kind, IEnumerable<MenuRow> r) =>
+                    string.Join(" ", r.Where(x => x.Kind == kind).SelectMany(x => x.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+                foreach (var kind in new[] { MenuRowKind.Selected, MenuRowKind.Description, MenuRowKind.Hint }) Assert.Equal(Text(kind, all), Text(kind, rows));
+            }
+    }
+
+    [Fact]
+    public void PathsWithAccentsAndSymbolsAreDrawable()
+    {
+        foreach (char ch in @"D:\Users\José Müller\Ça & Señor #1 @ {år} $5; Łódź")
+            Assert.True(ToastOverlay.CanDrawKeepingCase(ch), $"'{ch}' has no glyph");
+    }
+
+    [Fact]
+    public void TheShadersAreBesideTheProgram()
+    {
+        // also in the folder of a program that uses the game, such as these tests, after a plain build
+        foreach (var name in new[] { "Stage", "SideView", "Flooded", "Post", "Crt2", "Sprites" })
+            Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, name + ".mgfxo")), name + ".mgfxo");
+    }
+
+    [Fact]
     public void HeadingsAreShownButNeverChosen()
     {
         for (int sel = 0; sel < OptionsMenu.Items.Count; sel++)

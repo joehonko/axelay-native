@@ -1,13 +1,13 @@
 # 0002: Rendering framework
 
-**Status:** **Accepted** for Axelay (2026-10-10, task 0.10, from the Spike A GPU prototype; see "Confirmation" below). Also accepted for the the earlier NES port port (MonoGame DesktopGL, own fixed-step accumulator, point sampling at whole-number scales).
+**Status:** **Accepted** for Axelay (2026-10-10, task 0.10, from the Spike A GPU prototype; see "Confirmation" below). Also accepted for the earlier NES port (MonoGame DesktopGL, own fixed-step accumulator, point sampling at whole-number scales).
 
 ## Options
 - **MonoGame (DesktopGL):** C#-idiomatic, effects/shaders, render targets, input, gamepad and streaming audio support, more structure.
 - **Raylib-cs:** very small API, GLSL shaders loaded at runtime, fast to prototype, native-library bindings.
 
 ## Provisional choice
-MonoGame DesktopGL (already proven on the the earlier NES port port, including the host loop).
+MonoGame DesktopGL (already proven on the earlier NES port, including the host loop).
 
 ## What changed since the first draft
 The first draft assumed a PPU model writing into a 256x224 buffer. Under decision 0003 the renderer is a **native layered renderer**: it draws a frame view (entities, layers, camera, HUD, effects) from asset packs at any resolution, and the bending horizon is a shader or geometry. The 256x224 buffer remains only as the *reference mode* for side-by-side checks with Mesen2.

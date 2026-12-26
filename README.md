@@ -37,8 +37,9 @@ dotnet src/Axelay.Game/bin/Release/net10.0/Axelay.Game.dll --rom "path/to/Axelay
 
 - With `--rom <file>` (or the `AXELAY_ROM` environment variable, or by typing the path when asked) the game builds the pack, checks
   it, and starts. If you start it without a pack and without a ROM, it asks for the ROM on the console.
-- `--rom` always rebuilds the pack. A failed build leaves nothing behind.
-- If the pack in your user folder is damaged, the game says so in its window and offers to build it again from your ROM.
+- `--rom` always rebuilds the pack. A failed build leaves the old pack as it was; what a cut-off build leaves is removed by the next one.
+- If the pack in your user folder is damaged, the game says so in its window and offers to build it again from your ROM. The check
+  reads every file once; after that only when a file has changed.
 - The 64-byte sound-chip boot ROM the converter also needs ships in `tools/boot-rom/` (see `THIRD-PARTY-NOTICES.md`); you can supply
   your own dump with `--spc-boot <file>`.
 - A pack can also be given as a folder argument; the lookup order is: that folder, `%AppData%/Axelay/pack`, `assets/base` next to the code.
@@ -81,9 +82,9 @@ Classic mode is the original, kept exact. Every replay test runs in it.
 
 ## What is missing, and honest limits
 - Only the USA version is supported.
-- Gamepad support is built in but has not been tested with a real pad; the controls editor is basic.
+- Gamepads were tested with a Switch Pro pad (Windows and Linux); other pads should work but were not tried. The controls editor is basic.
 - CRT v2 has been checked by eye; the older display filters have not been judged for looks yet.
-- Windows is the tested platform; other platforms are untested.
+- Windows is the main platform. The Linux build was played on Ubuntu, and a player reported it working on a Steam Deck. macOS is untested.
 - The verification captures (`captures/`) and the emulator are not part of this repository, so the replay tests skip unless you
   produce your own with Mesen2 (`tools/mesen/`). Tests that need the pack or the ROM skip cleanly without them.
 

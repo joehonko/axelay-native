@@ -3,12 +3,12 @@
 **Status:** Accepted (2026-10-10, user decision); technical parameters confirmed by Milestone 0 on 2026-10-11 (see "Parameters confirmed by M0" below). **Point 1 ("not for publication") superseded by decision 0007 (2026-11-22);** the rest stands.
 
 ## Context
-The the earlier NES port port proved the faithful method (PPU model, routines ported against byte-exact replays of RAM and video memory) but its result kept the console's shape: a picture model of tiles and sprite pieces and state that mirrors the original's RAM. That limits new art and content, and a second project (`the earlier native port`) now exists only to undo it. Axelay has not started yet, so it can begin native and skip that detour. Draft decision 0001 ("middle path": faithful PPU model, behavioural gameplay) was written before any evidence and before this goal.
+The earlier NES port proved the faithful method (PPU model, routines ported against byte-exact replays of RAM and video memory) but its result kept the console's shape: a picture model of tiles and sprite pieces and state that mirrors the original's RAM. That limits new art and content, and a second project (`the earlier native port`) now exists only to undo it. Axelay has not started yet, so it can begin native and skip that detour. Draft decision 0001 ("middle path": faithful PPU model, behavioural gameplay) was written before any evidence and before this goal.
 
 ## Options
 - **A. Faithful first (as the earlier NES port), modernise later:** most exact, but builds a structure that is later thrown away.
 - **B. Native from the start (chosen):** gameplay taken from the original (ported into idiomatic C# where readable), presentation native, assets from packs.
-- **C. Recreation from observation only:** fastest start, but misses behaviour held in variables and tables (the the earlier NES port M0 evidence: walking constants lived in RAM variables).
+- **C. Recreation from observation only:** fastest start, but misses behaviour held in variables and tables (the earlier NES M0 evidence: walking constants lived in RAM variables).
 
 ## Decision
 1. **Personal project, not for publication.** It does not need to be public-safe. The game must run **without the ROM**: a converter makes the base asset pack once and it is committed. The ROM, the emulator and save states stay out of git.
